@@ -1,0 +1,24 @@
+[project]
+name = "data-challenge-bussola-publica"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Ariel Azevedo", email = "azevedo_ariel@yahoo.com.br" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "pandas>=3.1.1",
+    "psycopg2>=2.9.13",
+    "psycopg2-binary>=2.9.13",
+    "python-dotenv>=1.2.4",
+    "requests>=2.34.2",
+    "sqlalchemy>=2.1.9",
+]
+
+[project.scripts]
+data-challenge-bussola-publica = "data_challenge_bussola_publica:main"
+
+[build-system]
+requires = ["uv_build>=0.12.22,<0.13.0"]
+build-backend = "uv_build"

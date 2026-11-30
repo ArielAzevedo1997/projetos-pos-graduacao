@@ -1,0 +1,15 @@
+# credenciais do banco: nunca subir
+.env
+
+# ambiente virtual: cada um recria com `uv sync`
+.venv/
+
+# cache do Python
+__pycache__/
+*.pyc
+
+# dados gerados pelo pipeline (pesados; o GitHub recusa arquivos > 100 MB)
+json_backups/*
+!json_backups/.gitkeep
+zip_json/*
+!zip_json/.gitkeep

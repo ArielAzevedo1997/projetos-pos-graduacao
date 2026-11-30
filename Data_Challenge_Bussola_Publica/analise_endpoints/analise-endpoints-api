@@ -1,0 +1,211 @@
+# Votações
+
+endpoint: https://dadosabertos.camara.leg.br/api/v2/votacoes?dataInicio=2026-11-01&dataFim=2026-11-25&pagina=1&itens=100&ordem=DESC&ordenarPor=dataHoraRegistro
+
+xml[dados] -> dados Votações
+xml[dados][votacao_] -> dados da votacao:
+id
+uri votacao -> id da votacao -> id proposicao
+data
+hora registro
+sigla orgao
+uri orgao -> id orgao
+uri evento -> id evento
+proposicao objeto
+uri proposicao objeto
+descricao
+aprovacao
+
+
+xml[links] -> dados página
+xml[links][link][self] -> diz qual é a página que está
+xml[links][link][last] -> diz qual é a última página
+
+-------------------------------------------------------------------------------------
+
+# Deputados
+
+endpoint: https://dadosabertos.camara.leg.br/api/v2/deputados?pagina=1&itens=100&dataInicio=2026-11-01&dataFim=2026-11-25&ordem=ASC&ordenarPor=nome
+
+xml[dados] -> dados Deputados
+xml[dados][deputado_] -> dados do deputado:
+id
+uri deputado
+nome
+sigla partido
+uri partido -> id partido
+sigla uf
+id legislatura
+url foto
+email
+
+
+xml[links] -> dados página
+xml[links][link][self] -> diz qual é a página que está
+xml[links][link][last] -> diz qual é a última página
+
+-------------------------------------------------------------------------------------
+
+# Proposicoes
+
+endpoint: https://dadosabertos.camara.leg.br/api/v2/proposicoes?dataInicio=2026-11-01&dataFim=2026-11-25&pagina=1&itens=100&ordem=ASC&ordenarPor=id
+
+xml[dados] -> dados Proposicao
+xml[dados][proposicao_] -> dados da proposicao:
+id
+uri proposicao
+tipo sigla
+codigo tipo
+numero
+ano
+ementa
+data apresentacao 
+
+
+xml[links] -> dados página
+xml[links][link][self] -> diz qual é a página que está
+xml[links][link][last] -> diz qual é a última página
+
+-------------------------------------------------------------------------------------
+
+# Partidos
+
+endpoint: https://dadosabertos.camara.leg.br/api/v2/partidos?dataInicio=2026-11-01&dataFim=2026-11-25&pagina=1&itens=100&ordem=ASC&ordenarPor=sigla
+
+xml[dados] -> dados Partido
+xml[dados][proposicao_] -> dados do partido:
+id
+sigla
+nome
+uri partido
+
+
+xml[links] -> dados página
+xml[links][link][self] -> diz qual é a página que está
+xml[links][link][last] -> diz qual é a última página
+
+-------------------------------------------------------------------------------------
+
+# Detalhamento Deputados
+
+endpoint: https://dadosabertos.camara.leg.br/api/v2/deputados/204379
+
+xml[dados] -> dados Deputados
+iduri
+nome
+cpf
+sexo
+urlwebsite
+datanascimento
+datafalescimento
+ufnascimento
+municipionascimento
+escolaridade
+
+xml[dados][ultimoStatus] -> dados ultimo status deputado
+idurinome
+siglapartido
+uripartido
+siglauf
+idlegislatura
+urlfoto
+email
+data
+nomeelitoral
+situacao
+condicaoeleitoral
+descricaostatus
+
+xml[dados][ultimoStatus][gabinete] -> dados ultimo status gabinete deputado
+nome
+predio
+sala 
+andar
+telefone
+email
+
+xml[dados][redesocial] -> redes sociais do deputado
+redeSocial
+
+-------------------------------------------------------------------------------------
+
+# Detalhamento Despesas Deputados
+
+endpoint: https://dadosabertos.camara.leg.br/api/v2/deputados/204379/despesas?pagina=1&itens=15&ordem=ASC&ordenarPor=ano
+
+xml[dados][registroCotas] -> dados das despesas dos deputados
+ano
+mes
+tipoDespesa
+codDocumento
+tipoDocumento
+codTipoDocumento
+dataDocumento
+numDocumento
+valorDocumento
+urlDocumento
+nomeFornecedor
+cnpjCpfFornecedor
+valorLiquido
+valorGlosa
+numRessarcimento
+codLote
+parcela
+
+xml[links] -> dados página
+xml[links][link][self] -> diz qual é a página que está
+xml[links][link][last] -> diz qual é a última página
+
+-------------------------------------------------------------------------------------
+
+# Detalhamento Votos nas Votações
+
+endpoint: https://dadosabertos.camara.leg.br/api/v2/votacoes/2655570-57/votos
+
+xml[dados][voto_] -> dados de cada voto
+tipoVoto
+dataRegistroVoto
+
+xml[dados][voto_][deputado_] -> do deputado do voto
+id
+uri
+nome
+siglaPartido
+uriPartido
+siglaUf
+idLegislatura
+urlFoto
+email
+
+-------------------------------------------------------------------------------------
+
+# Detalhamento Partido
+
+endpoint: https://dadosabertos.camara.leg.br/api/v2/partidos/36898
+
+xml[dados] -> dados do partido
+id
+sigla
+nome
+uri
+numeroEleitoral
+urlLogo
+urlWebSite
+urlFacebook
+
+xml[dados][status] -> status do partido
+data
+idLegislatura
+situacao
+totalPosse
+totalMembros
+uriMembros
+
+xml[dados][status][lider] -> status do lider do partido
+uri
+nome
+siglaPartido
+uriPartido
+uf
+idLegislatura>
+urlFoto

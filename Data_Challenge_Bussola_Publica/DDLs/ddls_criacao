@@ -1,0 +1,177 @@
+create schema if not exists bronze;
+
+create schema if not exists silver;
+
+create table silver.votacoes (
+  id varchar(30) primary key not null,                             
+  dataHoraRegistro timestamp,
+  id_orgao varchar(30),                           
+  siglaOrgao varchar(30),                              
+  id_proposicao varchar(30),                           
+  id_evento varchar(30),                           
+  aprovacao varchar(10),                              
+  descricao varchar(200),                              
+  dataCarga timestamp  
+)
+
+
+create table silver.deputados (
+  id varchar(30) primary key not null,                             
+  nome varchar(150),           
+  siglaPartido varchar(30),           
+  id_partido varchar(30),        
+  siglaUf varchar(10),           
+  idLegislatura varchar(30),           
+  email varchar(150),                             
+  dataCarga timestamp           
+)
+
+
+create table silver.partidos (
+  id varchar(30) primary key not null,                             
+  nome varchar(150),           
+  sigla varchar(30),                                     
+  dataCarga timestamp           
+)
+
+
+create table silver.proposicoes (
+  id varchar(30) primary key not null,                             
+  siglaTipo varchar(20),                              
+  codTipo varchar(20),                              
+  ano int,                            
+  ementa text,  
+  dataApresentacao timestamp,                            
+  dataCarga timestamp             
+)   
+
+
+create table silver.despesas(
+  nomeParlamentar varchar(200),                              
+  cpf varchar(20),                              
+  numeroCarteiraParlamentar varchar(50),                             
+  legislatura int,                            
+  siglaUF varchar(10),                             
+  siglaPartido varchar(10),                              
+  codigoLegislatura varchar(10),                              
+  numeroSubCota int,                            
+  descricao varchar(200),                              
+  numeroEspecificacaoSubCota int,                            
+  descricaoEspecificacao varchar(200),                              
+  fornecedor varchar(200),                              
+  cnpjCPF varchar(20),                              
+  numero varchar(50),                              
+  tipoDocumento varchar(10),                              
+  dataEmissao timestamp,
+  valorDocumento numeric,                          
+  valorGlosa numeric,                          
+  valorLiquido numeric,                          
+  mes int,                            
+  ano int,                                                     
+  numeroDeputadoID varchar(50),                              
+  idDocumento varchar(50) primary key not null,                              
+  urlDocumento varchar(200),                              
+  dataCarga timestamp,                   
+  idDeputado varchar(20) not null
+)
+
+
+
+
+create table silver.votosDeputados (
+  idVotacao varchar(50),           
+  uriVotacao varchar(200),           
+  dataHoraVoto timestamp,
+  voto varchar(20),          
+  deputado_ varchar(200),       
+  dataCarga timestamp,
+  id varchar(50),           
+  uri varchar(200),           
+  nome varchar(200),           
+  siglaPartido varchar(10),          
+  uriPartido varchar(200),           
+  siglaUf varchar(10),           
+  idLegislatura varchar(10),          
+  urlFoto varchar(200),
+
+primary key (idVotacao, id)
+)
+
+
+
+create schema if not exists ouro;
+
+create table ouro.dim_partidos (
+  id_partido varchar(30) primary key not null,                             
+  nome_partido varchar(150),           
+  sigla_partido varchar(30),                                     
+  dataCarga timestamp           
+) 
+
+
+create table ouro.dim_deputados (
+  id_deputado varchar(30) primary key not null,                             
+  nome_deputado varchar(150),           
+  siglaPartido varchar(30),           
+  id_partido varchar(30),        
+  siglaUf varchar(10),           
+  idLegislatura varchar(30),           
+  email_deputado varchar(150),                             
+  dataCarga timestamp,
+
+  constraint fk_partidos foreign key (id_partido) references ouro.dim_partidos (id_partido)     
+)
+
+
+create table ouro.fato_despesas (
+  ano int, 
+  mes int,                                       
+  data_emissao timestamp, 
+  id_documento varchar(50) primary key not null,        
+  id_deputado varchar(20) not null,
+  numero_carteira_parlamentar varchar(50),                                                                                       
+  numero_sub_cota int,                            
+  descricao_despesa varchar(200),                                                         
+  especificacao_despesa varchar(200),                              
+  fornecedor varchar(200),                              
+  cnpj_cpf_fornecedor varchar(20),                              
+  numero varchar(50),                              
+  tipo_documento varchar(10),                              
+  valor_documento numeric,                          
+  valor_glosa numeric,                          
+  valor_liquido numeric,                                                                                                                                          
+  dataCarga timestamp,                   
+
+  constraint fk_despesas_deputado foreign key (id_deputado) references ouro.dim_deputados (id_deputado)
+)
+
+
+create table ouro.fato_votacoes (
+  ano int,
+  mes int, 
+  dataHoraRegistro timestamp,
+  id_votacao varchar(30) not null,         
+  id_deputado varchar(30) not null,                    
+  id_orgao varchar(30),                           
+  siglaOrgao varchar(30),                              
+  id_proposicao varchar(30),                           
+  id_evento varchar(30),                           
+  aprovacao varchar(10),                              
+  descricao varchar(200),
+  voto varchar(10),                       
+  dataCarga timestamp,
+
+  primary key (id_votacao, id_deputado)
+)
+
+
+create table ouro.fato_proposicoes (
+  ano int,
+  mes int, 
+  data_apresentacao timestamp, 
+  id_proposicao varchar(30) primary key not null,                             
+  tipo_sigla varchar(20),                              
+  tipo_codigo varchar(20),                                                   
+  ementa text,           
+  dataCarga timestamp             
+)  
