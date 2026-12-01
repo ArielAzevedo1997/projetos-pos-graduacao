@@ -140,9 +140,7 @@ create table ouro.fato_despesas (
   valor_documento numeric,                          
   valor_glosa numeric,                          
   valor_liquido numeric,                                                                                                                                          
-  dataCarga timestamp,                   
-
-  constraint fk_despesas_deputado foreign key (id_deputado) references ouro.dim_deputados (id_deputado)
+  dataCarga timestamp
 )
 
 

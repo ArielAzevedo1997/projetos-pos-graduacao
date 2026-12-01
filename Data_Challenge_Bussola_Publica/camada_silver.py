@@ -18,6 +18,7 @@ print(votacoes.info())
 print(votacoes.head(3))
 
 # fazendo as transformações
+votacoes = votacoes.drop_duplicates(subset=['id'])
 votacoes['id_proposicao']=votacoes['id'].str.split("-").str[0]
 votacoes['dataHoraRegistro']=pd.to_datetime(votacoes['dataHoraRegistro'], utc=True).dt.tz_convert('America/Sao_Paulo')
 votacoes['id_orgao']=votacoes['uriOrgao'].str.split("orgaos/").str[1]
@@ -42,6 +43,7 @@ print(deputados.info())
 print(deputados.head(3))
 
 # fazendo as transformações
+deputados = deputados.drop_duplicates(subset=['id'])
 deputados['id_partido']=deputados['uriPartido'].str.split("partidos/").str[1]
 deputados['id']=deputados['id'].astype('str')
 deputados['idLegislatura']=deputados['idLegislatura'].astype('str')
@@ -63,6 +65,7 @@ print(partidos.info())
 print(partidos.head(3))
 
 # fazendo as transformações
+partidos = partidos.drop_duplicates(subset=['id'])
 partidos['id']=partidos['id'].astype('str')
 partidos['dataCarga']=pd.to_datetime(partidos['dataCarga'])
 partidos = partidos[['id', 'nome', 'sigla', 'dataCarga']]
@@ -82,6 +85,7 @@ print(proposicoes.info())
 print(proposicoes.head(3))
 
 # fazendo as transformações
+proposicoes = proposicoes.drop_duplicates(subset=['id'])
 proposicoes['id']=proposicoes['id'].astype('str')
 proposicoes['codTipo']=proposicoes['codTipo'].astype('str')
 proposicoes['dataApresentacao']=pd.to_datetime(proposicoes['dataApresentacao'], utc=True).dt.tz_convert('America/Sao_Paulo')
@@ -103,6 +107,7 @@ print(despesas.info())
 print(despesas.head(3))
 
 # fazendo as transformações
+despesas = despesas.drop_duplicates(subset=['idDocumento'])
 despesas = despesas.loc[despesas['idDeputado'].isna()==False,:]
 despesas = despesas.loc[despesas['idDocumento'].isna()==False,:]
 despesas['codigoLegislatura'] = despesas['codigoLegislatura'].astype('str')
@@ -132,6 +137,7 @@ print(votosdeputados.head(3))
 # fazendo as transformações
 votosdeputados_normalized=pd.json_normalize(votosdeputados['deputado_'])
 votosdeputados = pd.concat([votosdeputados, votosdeputados_normalized], axis=1)
+votosdeputados = votosdeputados.drop_duplicates(subset=['idVotacao', 'id'])
 votosdeputados['dataHoraVoto']=pd.to_datetime(votosdeputados['dataHoraVoto'])
 votosdeputados['dataCarga']=pd.to_datetime(votosdeputados['dataCarga'])
 

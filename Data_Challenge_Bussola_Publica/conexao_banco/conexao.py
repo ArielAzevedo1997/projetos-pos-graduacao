@@ -15,7 +15,9 @@ def funcao_conectar_banco():
     DBNAME = os.getenv("dbname")
 
     # montando a conexão
-    engine = create_engine(f"postgresql+psycopg2://{USER}:{PASSWORD}@{HOST}:{PORT}/{DBNAME}?sslmode=require")
+    engine = create_engine(f"postgresql+psycopg2://{USER}:{PASSWORD}@{HOST}:{PORT}/{DBNAME}?sslmode=require",
+                            pool_pre_ping=True,
+                            pool_recycle=300)
 
     # testando a conexão
     try:
@@ -28,5 +30,5 @@ def funcao_conectar_banco():
 
 
 
-teste = funcao_conectar_banco()
-print(teste)
+#teste = funcao_conectar_banco()
+#print(teste)

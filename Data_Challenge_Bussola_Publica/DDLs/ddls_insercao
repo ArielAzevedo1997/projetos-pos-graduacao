@@ -33,21 +33,21 @@ insert into ouro.fato_despesas (
 Select 
   ano,
   mes,
-  "dataemissao",
-  "iddocumento",
-  iddeputado,
-  "numerocarteiraparlamentar",
-  numeroSubCota,
+  "dataEmissao",
+  "idDocumento",
+  "idDeputado",
+  "numeroCarteiraParlamentar",
+  "numeroSubCota",
   descricao,
-  descricaoespecificacao,
+  "descricaoEspecificacao",
   fornecedor,
-  "cnpjcpf",
+  "cnpjCPF",
   numero,
-  "tipodocumento",
-  "valordocumento",
-  "valorglosa",
-  "valorliquido",
-  datacarga
+  "tipoDocumento",
+  "valorDocumento",
+  "valorGlosa",
+  "valorLiquido",
+  "dataCarga"
 from 
   silver.despesas
 on conflict (id_documento) do update
@@ -135,13 +135,13 @@ set
 ) 
 select
   ano,
-  extract(month from dataApresentacao) as mes,
-  dataApresentacao,
+  extract(month from "dataApresentacao") as mes,
+  "dataApresentacao",
   id, 
-  siglatipo,
-  codtipo,
+  "siglaTipo",
+  "codTipo",
   ementa,
-  dataCarga
+  "dataCarga"
  from silver.proposicoes
 on conflict (id_proposicao) do update
 set
@@ -153,3 +153,4 @@ set
   tipo_codigo=excluded.tipo_codigo,                                                   
   ementa=excluded.ementa,           
   dataCarga=excluded.dataCarga   
+
