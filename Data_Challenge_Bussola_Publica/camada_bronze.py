@@ -31,42 +31,31 @@ pasta_zip.mkdir(exist_ok=True) # cria a pasta se não existir
 # função para chamar a API e buscar as informações
 def requisicao_pagina(nome_pagina, data_fim, pagina=1):
     
-    data_inicio = data_fim - timedelta(days=30)
-    data_inicio = data_inicio.strftime("%Y-%m-%d")
-        
-    params = {
-        "votacoes": {"pagina": pagina, "itens": 100, "dataInicio": data_inicio, "dataFim": data_fim.strftime("%Y-%m-%d"), "ordem": "DESC", "ordenarPor": "dataHoraRegistro"},
-        "deputados": {"pagina": pagina, "itens": 1000, "dataInicio": data_inicio, "dataFim": data_fim.strftime("%Y-%m-%d"), "ordem": "ASC", "ordenarPor": "nome"},
-        "proposicoes": {"pagina": pagina, "itens": 100, "dataInicio": data_inicio, "dataFim": data_fim.strftime("%Y-%m-%d"), "ordem": "ASC", "ordenarPor": "id"},
-        "partidos": {"pagina": pagina, "itens": 15, "dataInicio": data_inicio, "dataFim": data_fim.strftime("%Y-%m-%d"), "ordem": "ASC", "ordenarPor": "sigla"}
-    }
+    for tentativa in range(1, 6):
     
-    resposta = requests.get(urls[f"{nome_pagina}"], params=params[f"{nome_pagina}"])
-    if resposta.status_code == 200:
-        resposta = resposta.json()
-    else:
-        resposta = "API indisponível/erro"
-        
-    return resposta
+        try:
+            data_inicio = data_fim - timedelta(days=30)
+            data_inicio = data_inicio.strftime("%Y-%m-%d")
+                
+            params = {
+                "votacoes": {"pagina": pagina, "itens": 100, "dataInicio": data_inicio, "dataFim": data_fim.strftime("%Y-%m-%d"), "ordem": "DESC", "ordenarPor": "dataHoraRegistro"},
+                "deputados": {"pagina": pagina, "itens": 1000, "dataInicio": data_inicio, "dataFim": data_fim.strftime("%Y-%m-%d"), "ordem": "ASC", "ordenarPor": "nome"},
+                "proposicoes": {"pagina": pagina, "itens": 100, "dataInicio": data_inicio, "dataFim": data_fim.strftime("%Y-%m-%d"), "ordem": "ASC", "ordenarPor": "id"},
+                "partidos": {"pagina": pagina, "itens": 15, "dataInicio": data_inicio, "dataFim": data_fim.strftime("%Y-%m-%d"), "ordem": "ASC", "ordenarPor": "sigla"}
+            }
             
+            resposta = requests.get(urls[f"{nome_pagina}"], params=params[f"{nome_pagina}"], timeout=60)
+            if resposta.status_code == 200:
+                return resposta.json()
+            print(f"{nome_pagina} página {pagina}: tentativa {tentativa} falhou com status {resposta.status_code}")
             
-def quantidade_requisicoes_api(resposta, tentativa=1):
-    
-    if type(resposta) == dict:
-        caminho = 1
-        if len(paginas.get("dados")) == 0:
-            continuar = False
-        else: 
-            continuar = True
-    else:
-        caminho = 2
-        if tentativa <= 5:
-            continuar = True
-        else:
-            continuar = False
-            
-    return continuar, caminho
-        
+        except requests.exceptions.RequestException as erro:
+            print(f"{nome_pagina} página {pagina}: tentativa {tentativa} falhou: {erro}")
+        sleep(30)
+                
+    raise Exception(f"API falhou 5 vezes seguidas: {nome_pagina}, página {pagina}")
+
+
 ###########################################################################################################
 
 # endpoint das urls da API
@@ -87,14 +76,10 @@ for chave in urls.keys():
         
     # descobre a quantidade de páginas que o endpoint tem para poder configurar o loop
     ultima_pagina = 0
-    tentativa = 1 
-    
-    while continuar == True:
+    while ultima_pagina == 0:
         paginas = requisicao_pagina(chave, data_fim)
-        continuar, caminho = quantidade_requisicoes_api(paginas, tentativa)
         
-        if caminho == 1:
-            
+        if len(paginas.get("dados")) > 0:
             for i in paginas.get("links"):
                 pagina = i['rel']
                 if pagina == 'last': 
@@ -103,12 +88,10 @@ for chave in urls.keys():
                     localizacao_itens = url.find('itens=')-1
                     ultima_pagina=int(url[localizacao_pagina:localizacao_itens])
                     print(ultima_pagina)
-                    
-                    continuar = False
         else:
-            tentativa = tentativa + 1
+            break
 
-    
+
     # trazendo todos os dados necessários
     numero_pagina = 1
     lista_dados = []
@@ -116,16 +99,11 @@ for chave in urls.keys():
         #print(numero_pagina)
         
         paginas = requisicao_pagina(chave, data_fim, pagina=numero_pagina)
-        try:
-            #print(paginas.get("dados"))
-            for i in paginas.get("dados"):
-                i['dataCarga']=horario_carga.strftime("%Y-%m-%d %H:%M:%S")
-                lista_dados.append(i)
-            numero_pagina = numero_pagina + 1
-        
-        except:
-            print(paginas)
-            sleep(30)
+
+        for i in paginas.get("dados"):
+            i['dataCarga']=horario_carga.strftime("%Y-%m-%d %H:%M:%S")
+            lista_dados.append(i)
+        numero_pagina = numero_pagina + 1
             
             
     # salvando os dados raw na pasta para backup
