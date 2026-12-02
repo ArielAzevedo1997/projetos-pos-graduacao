@@ -9,14 +9,9 @@ for caminho_pasta in pasta_json.iterdir():
     if caminho_pasta.name != ".gitkeep":
         
         lista = [arquivo for arquivo in caminho_pasta.iterdir()]
+        lista.sort()
         
         while len(lista) > 7:
-            
-            lista.sort()
-            arquivo_mais_antigo = lista[0]
-            #print(arquivo_mais_antigo)
-            
+            arquivo_mais_antigo = lista[0]            
             os.remove(arquivo_mais_antigo)
             lista = lista[1:]
-            
-            #print(len(lista))

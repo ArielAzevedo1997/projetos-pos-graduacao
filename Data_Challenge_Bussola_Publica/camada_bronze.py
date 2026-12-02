@@ -5,11 +5,11 @@ from pathlib import Path
 from datetime import datetime, timedelta
 import zipfile
 from io import BytesIO
-from parametros import data_fim
+from parametros import obter_data_fim
 
 
 # determinando a data_fim para requisição API
-data_fim=datetime.strptime(data_fim(), "%Y-%m-%d")
+data_fim=obter_data_fim()
 print(data_fim)
 
 # descobrindo o ano da busca
@@ -71,19 +71,23 @@ for chave in urls.keys():
     ultima_pagina = 0
     while ultima_pagina == 0:
         paginas = requisicao_pagina(chave, data_fim)
-        try:
-            for i in paginas.get("links"):
-                pagina = i['rel']
-                if pagina == 'last': 
-                    url = i['href']
-                    localizacao_pagina = url.find('pagina=')+7
-                    localizacao_itens = url.find('itens=')-1
-                    ultima_pagina=int(url[localizacao_pagina:localizacao_itens])
-                    print(ultima_pagina)
-        except:
-            print(paginas)
-            print(ultima_pagina, "buscando novamente...")
-            sleep(30)
+        
+        if len(paginas.get("dados")) == 0:
+            break
+        else:
+            try:
+                for i in paginas.get("links"):
+                    pagina = i['rel']
+                    if pagina == 'last': 
+                        url = i['href']
+                        localizacao_pagina = url.find('pagina=')+7
+                        localizacao_itens = url.find('itens=')-1
+                        ultima_pagina=int(url[localizacao_pagina:localizacao_itens])
+                        print(ultima_pagina)
+            except:
+                print(paginas)
+                print(ultima_pagina, "buscando novamente...")
+                sleep(30)
 
     
     # trazendo todos os dados necessários
@@ -104,24 +108,17 @@ for chave in urls.keys():
             print(paginas)
             sleep(30)
             
-    #print(lista_dados)
             
-    # salvando os dados raw na pasta para backup
-    pasta_caminho = pasta_json / chave
-    pasta_caminho.mkdir(exist_ok=True)
-    
-    caminho = pasta_caminho / f"{chave}_{data_fim.strftime("%Y-%m-%d")}.json"
-    
-    with open(caminho, "w") as file:
-        json.dump(lista_dados, file, indent=2)
-    
-    # carregando a bronze no postgres
-    #df = pd.read_json(caminho)
-    #print(df.head(3))
-    #df.to_sql(f"{chave}", engine, schema="bronze", if_exists="replace", index=False)
-    #"append" falta ver como fazer o upsert
-    #break
-    
+    if len(lista_dados) > 0:
+        # salvando os dados raw na pasta para backup
+        pasta_caminho = pasta_json / chave
+        pasta_caminho.mkdir(exist_ok=True)
+        
+        caminho = pasta_caminho / f"{chave}_{data_fim.strftime("%Y-%m-%d")}.json"
+        
+        with open(caminho, "w") as file:
+            json.dump(lista_dados, file, indent=2)
+   
     
 ###########################################################################################################
 
@@ -152,20 +149,15 @@ for dado in dados:
     dado['dataCarga']=horario_carga.strftime("%Y-%m-%d %H:%M:%S")
     #print(dado)
 
-# salvando os dados raw na pasta para backup
-pasta_caminho = pasta_json / "despesas"
-pasta_caminho.mkdir(exist_ok=True)
+if len(dados) > 0:
+    # salvando os dados raw na pasta para backup
+    pasta_caminho = pasta_json / "despesas"
+    pasta_caminho.mkdir(exist_ok=True)
 
-caminho = pasta_caminho / f"despesas_{data_fim.strftime("%Y-%m-%d")}.json"
+    caminho = pasta_caminho / f"despesas_{data_fim.strftime("%Y-%m-%d")}.json"
 
-with open(caminho, "w") as file:
-    json.dump(dados, file, indent=2)
-
-# carregando a bronze no postgres
-#df = pd.read_json(caminho)
-#print(df)
-#df.to_sql(f"despesas", engine, schema="bronze", if_exists="replace", index=False)
-#"append" falta ver como fazer o upsert
+    with open(caminho, "w") as file:
+        json.dump(dados, file, indent=2)
 
 
 ###########################################################################################################
@@ -186,20 +178,17 @@ for dado in source:
     dado['dataCarga']=horario_carga.strftime("%Y-%m-%d %H:%M:%S")
     #print(dado)
     
-# salvando os dados raw na pasta para backup
-pasta_caminho = pasta_json / "votosDeputados"
-pasta_caminho.mkdir(exist_ok=True)
+if len(source) > 0:
+    # salvando os dados raw na pasta para backup
+    pasta_caminho = pasta_json / "votosDeputados"
+    pasta_caminho.mkdir(exist_ok=True)
 
-caminho = pasta_caminho / f"votosDeputados_{data_fim.strftime("%Y-%m-%d")}.json"
+    caminho = pasta_caminho / f"votosDeputados_{data_fim.strftime("%Y-%m-%d")}.json"
 
-with open(caminho, "w") as file:
-    json.dump(source, file, indent=2)
+    with open(caminho, "w") as file:
+        json.dump(source, file, indent=2)
 
-# carregando a bronze no postgres
-#df = pd.read_json(caminho)
-#print(df)
-#df.to_sql(f"votosDeputados", engine, schema="bronze", if_exists="replace", dtype={"deputado_": sqlalchemy.types.JSON}, index=False)
-#"append" falta ver como fazer o upsert
+
 
     
     
