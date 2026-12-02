@@ -49,6 +49,24 @@ def requisicao_pagina(nome_pagina, data_fim, pagina=1):
         
     return resposta
             
+            
+def quantidade_requisicoes_api(resposta, tentativa=1):
+    
+    if type(resposta) == dict:
+        caminho = 1
+        if len(paginas.get("dados")) == 0:
+            continuar = False
+        else: 
+            continuar = True
+    else:
+        caminho = 2
+        if tentativa <= 5:
+            continuar = True
+        else:
+            continuar = False
+            
+    return continuar, caminho
+        
 ###########################################################################################################
 
 # endpoint das urls da API
@@ -69,25 +87,26 @@ for chave in urls.keys():
         
     # descobre a quantidade de páginas que o endpoint tem para poder configurar o loop
     ultima_pagina = 0
-    while ultima_pagina == 0:
+    tentativa = 1 
+    
+    while continuar == True:
         paginas = requisicao_pagina(chave, data_fim)
+        continuar, caminho = quantidade_requisicoes_api(paginas, tentativa)
         
-        if len(paginas.get("dados")) == 0:
-            break
+        if caminho == 1:
+            
+            for i in paginas.get("links"):
+                pagina = i['rel']
+                if pagina == 'last': 
+                    url = i['href']
+                    localizacao_pagina = url.find('pagina=')+7
+                    localizacao_itens = url.find('itens=')-1
+                    ultima_pagina=int(url[localizacao_pagina:localizacao_itens])
+                    print(ultima_pagina)
+                    
+                    continuar = False
         else:
-            try:
-                for i in paginas.get("links"):
-                    pagina = i['rel']
-                    if pagina == 'last': 
-                        url = i['href']
-                        localizacao_pagina = url.find('pagina=')+7
-                        localizacao_itens = url.find('itens=')-1
-                        ultima_pagina=int(url[localizacao_pagina:localizacao_itens])
-                        print(ultima_pagina)
-            except:
-                print(paginas)
-                print(ultima_pagina, "buscando novamente...")
-                sleep(30)
+            tentativa = tentativa + 1
 
     
     # trazendo todos os dados necessários
@@ -109,15 +128,14 @@ for chave in urls.keys():
             sleep(30)
             
             
-    if len(lista_dados) > 0:
-        # salvando os dados raw na pasta para backup
-        pasta_caminho = pasta_json / chave
-        pasta_caminho.mkdir(exist_ok=True)
-        
-        caminho = pasta_caminho / f"{chave}_{data_fim.strftime("%Y-%m-%d")}.json"
-        
-        with open(caminho, "w") as file:
-            json.dump(lista_dados, file, indent=2)
+    # salvando os dados raw na pasta para backup
+    pasta_caminho = pasta_json / chave
+    pasta_caminho.mkdir(exist_ok=True)
+    
+    caminho = pasta_caminho / f"{chave}_{data_fim.strftime("%Y-%m-%d")}.json"
+    
+    with open(caminho, "w") as file:
+        json.dump(lista_dados, file, indent=2)
    
     
 ###########################################################################################################
@@ -149,15 +167,15 @@ for dado in dados:
     dado['dataCarga']=horario_carga.strftime("%Y-%m-%d %H:%M:%S")
     #print(dado)
 
-if len(dados) > 0:
-    # salvando os dados raw na pasta para backup
-    pasta_caminho = pasta_json / "despesas"
-    pasta_caminho.mkdir(exist_ok=True)
 
-    caminho = pasta_caminho / f"despesas_{data_fim.strftime("%Y-%m-%d")}.json"
+# salvando os dados raw na pasta para backup
+pasta_caminho = pasta_json / "despesas"
+pasta_caminho.mkdir(exist_ok=True)
 
-    with open(caminho, "w") as file:
-        json.dump(dados, file, indent=2)
+caminho = pasta_caminho / f"despesas_{data_fim.strftime("%Y-%m-%d")}.json"
+
+with open(caminho, "w") as file:
+    json.dump(dados, file, indent=2)
 
 
 ###########################################################################################################
@@ -178,15 +196,15 @@ for dado in source:
     dado['dataCarga']=horario_carga.strftime("%Y-%m-%d %H:%M:%S")
     #print(dado)
     
-if len(source) > 0:
-    # salvando os dados raw na pasta para backup
-    pasta_caminho = pasta_json / "votosDeputados"
-    pasta_caminho.mkdir(exist_ok=True)
 
-    caminho = pasta_caminho / f"votosDeputados_{data_fim.strftime("%Y-%m-%d")}.json"
+# salvando os dados raw na pasta para backup
+pasta_caminho = pasta_json / "votosDeputados"
+pasta_caminho.mkdir(exist_ok=True)
 
-    with open(caminho, "w") as file:
-        json.dump(source, file, indent=2)
+caminho = pasta_caminho / f"votosDeputados_{data_fim.strftime("%Y-%m-%d")}.json"
+
+with open(caminho, "w") as file:
+    json.dump(source, file, indent=2)
 
 
 
