@@ -5,12 +5,15 @@ from pathlib import Path
 from datetime import datetime, timedelta
 import zipfile
 from io import BytesIO
+from parametros import data_fim
 
 
 # determinando a data_fim para requisição API
-data_fim = datetime.now()
+data_fim=datetime.strptime(data_fim(), "%Y-%m-%d")
+print(data_fim)
+
 # descobrindo o ano da busca
-ano = datetime.today().strftime("%Y")
+ano = data_fim.strftime("%Y")
 
 ###########################################################################################################
 

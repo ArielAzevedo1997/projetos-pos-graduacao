@@ -3,12 +3,11 @@ from pathlib import Path
 from datetime import datetime
 import sqlalchemy
 import conexao_banco.conexao as conexao
-
+from parametros import data_fim
 
 # determinando a data_fim para requisição API
-data_fim = datetime.now().strftime("%Y-%m-%d")
-# descobrindo o ano da busca
-ano = datetime.today().strftime("%Y")
+data_fim=datetime.strptime(data_fim(), "%Y-%m-%d")
+data_fim=data_fim.strftime("%Y-%m-%d")
 
 ###########################################################################################################
 
