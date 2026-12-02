@@ -3,12 +3,16 @@ from time import sleep
 import json
 from pathlib import Path
 from datetime import datetime, timedelta
-import pandas as pd
 import zipfile
 from io import BytesIO
-import sqlalchemy
-from conexao_banco import conexao
 
+
+# determinando a data_fim para requisição API
+data_fim = datetime.now()
+# descobrindo o ano da busca
+ano = datetime.today().strftime("%Y")
+
+###########################################################################################################
 
 # criando as pastas necessárias para o projeto
 raiz = Path(__file__).resolve().parent # acha o caminho do projeto
@@ -18,11 +22,6 @@ pasta_json.mkdir(exist_ok=True) # cria a pasta se não existir
 
 pasta_zip = raiz / "zip_json" # acha o caminho da zip_json
 pasta_zip.mkdir(exist_ok=True) # cria a pasta se não existir
-
-###########################################################################################################
-
-# chamar a função para conectar no banco
-engine = conexao.funcao_conectar_banco()
 
 ###########################################################################################################
 
@@ -63,13 +62,12 @@ for chave in urls.keys():
     print(chave)
 
     horario_carga = datetime.now()
-    #data_fim = datetime.now().strftime("%Y-%m-%d")
     print(horario_carga)
         
     # descobre a quantidade de páginas que o endpoint tem para poder configurar o loop
     ultima_pagina = 0
     while ultima_pagina == 0:
-        paginas = requisicao_pagina(chave, horario_carga)
+        paginas = requisicao_pagina(chave, data_fim)
         try:
             for i in paginas.get("links"):
                 pagina = i['rel']
@@ -91,7 +89,7 @@ for chave in urls.keys():
     while numero_pagina <= ultima_pagina:
         #print(numero_pagina)
         
-        paginas = requisicao_pagina(chave, horario_carga, pagina=numero_pagina)
+        paginas = requisicao_pagina(chave, data_fim, pagina=numero_pagina)
         try:
             #print(paginas.get("dados"))
             for i in paginas.get("dados"):
@@ -106,18 +104,18 @@ for chave in urls.keys():
     #print(lista_dados)
             
     # salvando os dados raw na pasta para backup
-    caminho = pasta_json / f"json_{chave}_bronze.json"
+    pasta_caminho = pasta_json / chave
+    pasta_caminho.mkdir(exist_ok=True)
+    
+    caminho = pasta_caminho / f"{chave}_{data_fim.strftime("%Y-%m-%d")}.json"
     
     with open(caminho, "w") as file:
         json.dump(lista_dados, file, indent=2)
     
-    # chamar a função para conectar no banco
-    #engine = conexao.funcao_conectar_banco()
-    
     # carregando a bronze no postgres
-    df = pd.read_json(caminho)
+    #df = pd.read_json(caminho)
     #print(df.head(3))
-    df.to_sql(f"{chave}", engine, schema="bronze", if_exists="replace", index=False)
+    #df.to_sql(f"{chave}", engine, schema="bronze", if_exists="replace", index=False)
     #"append" falta ver como fazer o upsert
     #break
     
@@ -128,7 +126,7 @@ for chave in urls.keys():
 print("despesas")
 
 # url da pasta que contem os arquivos json
-url = "http://www.camara.leg.br/cotas/Ano-2026.json.zip"
+url = f"http://www.camara.leg.br/cotas/Ano-{ano}.json.zip"
 
 # extraindo e salvando a pasta zipada
 filebytes = BytesIO(
@@ -137,9 +135,6 @@ filebytes = BytesIO(
 
 myzip = zipfile.ZipFile(filebytes)
 myzip.extractall(pasta_zip)
-
-# descobrindo o ano da busca
-ano = datetime.today().strftime("%Y")
 
 # lendo o arquivo json dentro da pasta zipada
 with open(pasta_zip / f"Ano-{ano}.json", mode="r", encoding="utf-8") as file:
@@ -155,17 +150,18 @@ for dado in dados:
     #print(dado)
 
 # salvando os dados raw na pasta para backup
-caminho = pasta_json / "json_despesas_bronze.json"
+pasta_caminho = pasta_json / "despesas"
+pasta_caminho.mkdir(exist_ok=True)
+
+caminho = pasta_caminho / f"despesas_{data_fim.strftime("%Y-%m-%d")}.json"
+
 with open(caminho, "w") as file:
     json.dump(dados, file, indent=2)
-    
-# chamar a função para conectar no banco
-#engine = conexao.funcao_conectar_banco()
 
 # carregando a bronze no postgres
-df = pd.read_json(caminho)
+#df = pd.read_json(caminho)
 #print(df)
-df.to_sql(f"despesas", engine, schema="bronze", if_exists="replace", index=False)
+#df.to_sql(f"despesas", engine, schema="bronze", if_exists="replace", index=False)
 #"append" falta ver como fazer o upsert
 
 
@@ -173,9 +169,6 @@ df.to_sql(f"despesas", engine, schema="bronze", if_exists="replace", index=False
 
 # votações deputados
 print("votações deputados")
-
-# descobrindo o ano da busca
-ano = datetime.today().strftime("%Y")
 
 # url do arquivo json
 url = f"https://dadosabertos.camara.leg.br/arquivos/votacoesVotos/json/votacoesVotos-{ano}.json"
@@ -191,17 +184,18 @@ for dado in source:
     #print(dado)
     
 # salvando os dados raw na pasta para backup
-caminho = pasta_json / "json_votosDeputados_bronze.json"
+pasta_caminho = pasta_json / "votosDeputados"
+pasta_caminho.mkdir(exist_ok=True)
+
+caminho = pasta_caminho / f"votosDeputados_{data_fim.strftime("%Y-%m-%d")}.json"
+
 with open(caminho, "w") as file:
     json.dump(source, file, indent=2)
 
-# chamar a função para conectar no banco
-#engine = conexao.funcao_conectar_banco()
-
 # carregando a bronze no postgres
-df = pd.read_json(caminho)
+#df = pd.read_json(caminho)
 #print(df)
-df.to_sql(f"votosDeputados", engine, schema="bronze", if_exists="replace", dtype={"deputado_": sqlalchemy.types.JSON}, index=False)
+#df.to_sql(f"votosDeputados", engine, schema="bronze", if_exists="replace", dtype={"deputado_": sqlalchemy.types.JSON}, index=False)
 #"append" falta ver como fazer o upsert
 
     

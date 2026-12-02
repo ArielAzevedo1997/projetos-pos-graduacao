@@ -1,0 +1,17 @@
+services:
+  n8n:
+    build: .
+    container_name: n8n-bussola
+    ports:
+      - "5678:5678"
+    environment:
+      NODES_EXCLUDE: "[]"
+      GENERIC_TIMEZONE: America/Sao_Paulo
+      TZ: America/Sao_Paulo
+      UV_PROJECT_ENVIRONMENT: /home/node/.venv-bussola
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - .:/projeto
+
+volumes:
+  n8n_data:

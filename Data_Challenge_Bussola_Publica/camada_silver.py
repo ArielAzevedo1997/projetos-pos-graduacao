@@ -1,7 +1,16 @@
 import pandas as pd
 from pathlib import Path
+from datetime import datetime
 import sqlalchemy
 import conexao_banco.conexao as conexao
+
+
+# determinando a data_fim para requisição API
+data_fim = datetime.now().strftime("%Y-%m-%d")
+# descobrindo o ano da busca
+ano = datetime.today().strftime("%Y")
+
+###########################################################################################################
 
 # criando as pastas necessárias para o projeto
 raiz = Path(__file__).resolve().parent # acha o caminho do projeto
@@ -11,7 +20,7 @@ pasta_json = raiz / "json_backups" # acha o caminho da pasta_json
 ###########################################################################################################
 
 # lendo o json votações
-votacoes = pd.read_json(pasta_json / "json_votacoes_bronze.json")
+votacoes = pd.read_json(pasta_json / f"votacoes/votacoes_{data_fim}.json")
 
 # analisando as colunas antes das transformações
 print(votacoes.info())
@@ -36,7 +45,7 @@ print(votacoes.head(3))
 ###########################################################################################################
 
 # lendo o json deputados
-deputados = pd.read_json(pasta_json / "json_deputados_bronze.json")
+deputados = pd.read_json(pasta_json / f"deputados/deputados_{data_fim}.json")
 
 # analisando as colunas antes das transformações
 print(deputados.info())
@@ -58,7 +67,7 @@ print(deputados.head(3))
 ###########################################################################################################
 
 ## lendo o json partidos
-partidos = pd.read_json(pasta_json / "json_partidos_bronze.json")
+partidos = pd.read_json(pasta_json / f"partidos/partidos_{data_fim}.json")
 
 # analisando as colunas antes das transformações
 print(partidos.info())
@@ -78,7 +87,7 @@ print(partidos.head(3))
 ###########################################################################################################
 
 # lendo o json proposições
-proposicoes = pd.read_json(pasta_json / "json_proposicoes_bronze.json")
+proposicoes = pd.read_json(pasta_json / f"proposicoes/proposicoes_{data_fim}.json")
 
 # analisando as colunas antes das transformações
 print(proposicoes.info())
@@ -100,7 +109,7 @@ print(proposicoes.head(3))
 ###########################################################################################################
 
 # lendo o json despesas
-despesas = pd.read_json(pasta_json / "json_despesas_bronze.json")
+despesas = pd.read_json(pasta_json / f"despesas/despesas_{data_fim}.json")
 
 # analisando as colunas antes das transformações
 print(despesas.info())
@@ -128,7 +137,7 @@ print(despesas.head(3))
 ###########################################################################################################
 
 # lendo o json votações por deputado
-votosdeputados = pd.read_json(pasta_json / "json_votosDeputados_bronze.json")
+votosdeputados = pd.read_json(pasta_json / f"votosDeputados/votosDeputados_{data_fim}.json")
 
 # analisando as colunas antes das transformações
 print(votosdeputados.info())
