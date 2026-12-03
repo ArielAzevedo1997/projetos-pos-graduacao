@@ -4,7 +4,7 @@ from conexao_banco import conexao
 engine = conexao.funcao_conectar_banco()
 
 queries = [
-    """
+    {"dim_partido": """
     INSERT INTO ouro.dim_partidos (id_partido, nome_partido, sigla_partido, dataCarga)
     select 
     * 
@@ -13,8 +13,8 @@ queries = [
     ON CONFLICT (id_partido) DO UPDATE 
     SET nome_partido=excluded.nome_partido, 
         sigla_partido=excluded.sigla_partido, 
-        dataCarga=excluded.dataCarga""",
-    """
+        dataCarga=excluded.dataCarga"""},
+    {"dim_deputado": """ 
     INSERT into ouro.dim_deputados (id_deputado, nome_deputado, siglaPartido, id_partido, siglaUf, idLegislatura, email_deputado, dataCarga)
     select 
     * 
@@ -27,8 +27,8 @@ queries = [
         siglaUf = excluded.siglaUf, 
         idLegislatura = excluded.idLegislatura, 
         email_deputado = excluded.email_deputado, 
-        dataCarga = excluded.dataCarga""",
-    """
+        dataCarga = excluded.dataCarga"""},
+    {"fato_despesa": """
 insert into ouro.fato_despesas (
   ano, mes, data_emissao, id_documento, id_deputado, numero_carteira_parlamentar, numero_sub_cota,                            
   descricao_despesa, especificacao_despesa, fornecedor, cnpj_cpf_fornecedor, numero, tipo_documento,                              
@@ -71,8 +71,8 @@ set
   valor_documento=excluded.valor_documento, 
   valor_glosa=excluded.valor_glosa, 
   valor_liquido=excluded.valor_liquido, 
-  dataCarga=excluded.dataCarga""",
-    """
+  dataCarga=excluded.dataCarga"""},
+    {"fato_votacoes": """
     insert into ouro.fato_votacoes (
     ano,
     mes, 
@@ -119,8 +119,8 @@ set
     aprovacao=excluded.aprovacao,                              
     descricao=excluded.descricao,
     voto=excluded.voto,                       
-    dataCarga=excluded.dataCarga""",
-    """
+    dataCarga=excluded.dataCarga"""},
+    {"fato_proposicoes": """
 insert into ouro.fato_proposicoes (
   ano,
   mes, 
@@ -150,10 +150,14 @@ set
   tipo_sigla=excluded.tipo_sigla,                              
   tipo_codigo=excluded.tipo_codigo,                                                   
   ementa=excluded.ementa,           
-  dataCarga=excluded.dataCarga"""
+  dataCarga=excluded.dataCarga"""}
 ]
 
 with engine.begin() as conn:
     
     for querie in queries:
-        conn.execute(sqlalchemy.text(querie))
+      for chave in querie.keys():
+        try:
+          conn.execute(sqlalchemy.text(querie[chave]))
+        except:
+          print(f"Não foi possível inserir {chave}")

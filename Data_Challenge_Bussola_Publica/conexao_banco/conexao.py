@@ -26,6 +26,7 @@ def funcao_conectar_banco():
         
     except Exception as e:
         print(f"Failed to connect: {e}")
+        raise
     
 
 
