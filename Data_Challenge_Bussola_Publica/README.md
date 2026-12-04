@@ -204,7 +204,7 @@ o padrão é previsível, embeddings onde é preciso entender o significado.
 
 ### Resultado
 
-(docs/imagens/05_distribuicao_temas.png)
+![Distribuição das proposições por tema](docs/imagens/05_distribuicao_temas.png)
 
 - **6.285 proposições** classificadas
 - **Tecnologia e Comunicação** lidera porque 717 proposições (11% do total) são
@@ -223,3 +223,47 @@ o padrão é previsível, embeddings onde é preciso entender o significado.
   erros (0,29 a 0,34) se sobrepõem às dos acertos com nota baixa (0,27 a 0,34).
   A nota fica gravada para que quem consome os dados possa filtrar as
   classificações menos confiáveis.
+
+
+## Decisões técnicas
+
+### Dados e armazenamento
+
+| Decisão | Por quê |
+|---|---|
+| Arquitetura em camadas Bronze, Silver e Ouro | Separa o dado bruto (que permite reprocessar), a preparação e o dado modelado para consumo. Um erro de transformação não exige baixar tudo da API de novo. |
+| Bronze em arquivos JSON no disco, e não no banco | O Supabase gratuito tem limite de 500 MB. Tirar a camada Bronze do banco reduziu o uso de 268 MB para 177 MB. |
+| Bronze guarda só os últimos 7 arquivos por endpoint | O suficiente para reprocessar uma semana, sem acumular arquivos indefinidamente. |
+| Silver é substituída a cada execução; Ouro faz *upsert* | A Silver é só área de preparação. A Ouro guarda o histórico: atualiza o que mudou e nunca apaga o que já existe. |
+| *Upsert* com `WHERE ... IS DISTINCT FROM` | Só reescreve linhas que realmente mudaram. No plano Nano do Supabase, reescrever centenas de milhares de linhas iguais todo dia esgotava o orçamento de Disk IO e deixava o banco instável. |
+| Janela diária de 30 dias, e não carga do ano inteiro | Garante os 30 dias exigidos e capta atualizações tardias da API. Como o *upsert* é idempotente, a sobreposição entre dias não duplica dados. |
+| Colunas de texto livre como `text`, e não `varchar(n)` | Descrições de votações e despesas ultrapassavam o tamanho fixo e quebravam a carga. |
+
+### Orquestração e confiabilidade
+
+| Decisão | Por quê |
+|---|---|
+| n8n self-hosted em Docker, e não n8n Cloud | O pipeline executa scripts Python, e o n8n Cloud não permite rodar comandos. A imagem oficial do n8n foi estendida com o `uv` para instalar as dependências Python. |
+| `uv` com `uv.lock` | Ambiente reprodutível: o container instala exatamente as mesmas versões de bibliotecas usadas no desenvolvimento. |
+| Data de referência (`data_fim`) definida no n8n e passada aos scripts por parâmetro | Todas as camadas processam a mesma data, e é possível reprocessar um dia passado só mudando o parâmetro. |
+| Erros falham de forma explícita | Requisições à API têm até 5 tentativas com espera e, se todas falharem, o script encerra com erro em vez de seguir com dados vazios. A carga da Ouro roda em uma transação: ou grava tudo, ou nada. |
+| Camada de IA encadeada logo após o pipeline | Garante que a classificação sempre rode depois da chegada dos dados novos. Se a OpenAI falhar, os dados da Ouro já estão salvos, e a execução do dia seguinte classifica o que ficou pendente (`tema is null`). |
+| *Retry On Fail* nos nós da OpenAI e do e-mail | Instabilidades momentâneas são resolvidas com novas tentativas na própria chamada, sem lógica extra no fluxo. |
+
+### Camada de IA
+
+| Decisão | Por quê |
+|---|---|
+| Embeddings + similaridade, e não um modelo de chat | É determinístico (a mesma ementa sempre recebe o mesmo tema), rápido e barato: classificar 6.285 proposições custou cerca de 1 centavo de dólar. |
+| Embeddings não são salvos no banco | Cada vetor ocupa cerca de 6 KB por linha. Com o limite de 500 MB, só o tema e a nota de similaridade são gravados. |
+| Processamento em lotes de 500 | Controla a memória do n8n (cerca de 14 MB por lote) e fica abaixo do limite de textos por chamada da OpenAI. |
+| Classificar só PL, PDL, PLP, MPV, PLN e PEC | São os tipos cuja ementa descreve o assunto. Nos demais (pareceres, emendas, requerimentos), a ementa descreve o trâmite. |
+| Regra de texto para Homenagens | Ver a seção Camada de IA: o tema descreve um tipo de ato, não um assunto, e confundia o embedding. |
+
+### E-mail semanal
+
+| Decisão | Por quê |
+|---|---|
+| Relevância por pontuação: 10 por votação na semana + peso do tipo (PEC 5, MPV 4, PLP 3, PL 2, demais 1) | Usar só votações deixava o e-mail com menos de 5 itens em semanas de pouca votação. A pontuação prioriza as proposições votadas e completa com as recém-apresentadas de maior peso. |
+| Renovações de concessão de rádio e TV excluídas do e-mail | São atos burocráticos e numerosos; não devem ocupar o lugar das proposições relevantes. |
+| Cada proposição com link para a página da Câmara | Algumas ementas são pouco informativas; o link permite ao leitor ir direto à fonte. |
