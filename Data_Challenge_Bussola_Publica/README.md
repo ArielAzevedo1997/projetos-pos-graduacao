@@ -1,12 +1,12 @@
 # Bússola Pública
 
-Pipeline de dados que coleta, organiza e classifica por tema a atividade
-da Câmara dos Deputados, para que qualquer cidadão consiga acompanhar
-o que está sendo discutido no Congresso.
+Pipeline de dados que coleta, organiza e classifica por tema, com IA, a atividade
+da Câmara dos Deputados, transformando dados públicos em inteligência legislativa
+pronta para virar produto.
 
 ## Visão geral
 
-**O problema:** 
+## O problema
 
 A Bússola Pública é uma consultoria fictícia que vende inteligência legislativa
 para clientes corporativos: escritórios de advocacia, áreas de Relações
@@ -133,3 +133,93 @@ erDiagram
 
 Somente `dim_deputados → dim_partidos` tem chave estrangeira no banco.
 As demais ligações são lógicas (feitas por `join`), sem constraint.
+
+
+## Camada de IA: classificação por tema
+
+### Como funciona
+
+Logo depois da camada Ouro, o n8n:
+
+1. Busca até 500 proposições ainda sem tema (`tema is null`), apenas dos tipos que
+   criam ou alteram normas: PL, PDL, PLP, MPV, PLN e PEC. Pareceres, emendas,
+   requerimentos e atas ficam de fora, porque a ementa deles descreve o trâmite,
+   não o assunto.
+2. Gera embeddings (vetores de 1.536 números que representam o significado do
+   texto) das ementas e das descrições dos temas, com o modelo
+   `text-embedding-3-small` da OpenAI, em uma única chamada por lote.
+3. Calcula a similaridade de cosseno entre cada ementa e cada tema, e escolhe o
+   tema de maior similaridade.
+4. Grava `tema` e `similaridade_tema` em `ouro.fato_proposicoes`.
+
+Por usar `tema is null`, o processo é incremental: cada execução só classifica o
+que ainda falta.
+
+### Os "prompts": descrição dos temas
+
+Como a classificação é por embeddings, e não por um modelo de chat, o "prompt" é
+o texto que descreve cada tema. A ementa é comparada com essas descrições:
+
+| Tema | Descrição usada no embedding |
+|---|---|
+| Saúde | SUS, hospitais, atendimento médico, medicamentos, vacinação, doenças, saúde mental, planos de saúde, profissionais de saúde |
+| Educação | escolas, universidades, ensino básico e superior, professores, alunos, bolsas de estudo, alfabetização, merenda escolar |
+| Tributação e Finanças Públicas | impostos, contribuições, isenções e benefícios fiscais, Imposto de Renda, reforma tributária, orçamento público, dívida pública |
+| Economia e Consumidor | comércio, indústria, empresas, bancos, crédito, juros, defesa do consumidor, concorrência, empreendedorismo |
+| Trabalho e Previdência | emprego, salário, CLT, direitos trabalhistas, sindicatos, aposentadoria, INSS, previdência social |
+| Tecnologia e Comunicação | internet, dados pessoais, inteligência artificial, telecomunicações, inovação, ciência, mídia, radiodifusão, crimes cibernéticos |
+| Meio Ambiente | desmatamento, florestas, clima, poluição, recursos hídricos, saneamento, resíduos sólidos, proteção animal, unidades de conservação |
+| Segurança Pública e Justiça | crimes, penas, Código Penal, polícia, sistema prisional, violência, armas, drogas, processo judicial, tribunais |
+| Agropecuária | agricultura, pecuária, produtores rurais, agronegócio, agricultura familiar, defensivos agrícolas, reforma agrária, pesca |
+| Infraestrutura, Transporte e Energia | rodovias, ferrovias, portos, aeroportos, trânsito, mobilidade urbana, energia elétrica, combustíveis, petróleo, gás natural, pré-sal, mineração, obras públicas, habitação popular, moradia |
+| Direitos Humanos e Assistência Social | mulheres, crianças e adolescentes, idosos, pessoas com deficiência, igualdade racial, povos indígenas, família, programas sociais, combate à fome |
+| Administração Pública e Sistema Político | servidores públicos, cargos e carreiras do Estado, órgãos e estrutura do governo, licitações e contratos públicos, transparência, combate à corrupção, eleições, partidos políticos, mandatos, transição de governo |
+
+O 13º tema, **Homenagens e Datas Comemorativas**, não usa embedding. É atribuído por
+uma regra de texto, aplicada antes da comparação:
+
+```javascript
+/Dia Nacional|Semana Nacional|Mês Nacional|Capital Nacional|Livro dos Heróis|patron[oa]|^Denomina|homenage/i
+```
+
+Nesses casos, `similaridade_tema` fica `null`, indicando que a classificação veio
+da regra e não da similaridade.
+
+### Como os temas foram calibrados
+
+A lista foi ajustada avaliando manualmente uma amostra de 100 proposições:
+
+| Rodada | O que mudou | Classificações aceitáveis |
+|---|---|---|
+| 1 | 12 temas iniciais | ~75% |
+| 2 | Novo tema "Administração Pública e Sistema Político"; petróleo e habitação incluídos em Infraestrutura | melhorou, mas Homenagens continuou recebendo ementas de outros assuntos |
+| 3 | Homenagens sai dos embeddings e passa a ser identificada por regra | ~88–90% |
+
+O tema Homenagens funcionava como um "ímã": ele descreve um **tipo de ato** (dar
+nome, criar data), não um **assunto**, então qualquer palavra na descrição dele
+puxava ementas daquele assunto. Como essas ementas seguem fórmulas fixas
+("Institui o Dia Nacional…", "Confere o título de Capital Nacional…"), uma regra
+de texto resolve melhor que IA. O resultado é uma abordagem **híbrida**: regra onde
+o padrão é previsível, embeddings onde é preciso entender o significado.
+
+### Resultado
+
+(docs/imagens/05_distribuicao_temas.png)
+
+- **6.285 proposições** classificadas
+- **Tecnologia e Comunicação** lidera porque 717 proposições (11% do total) são
+  renovações de concessão de rádio e TV, que precisam de aprovação do Congresso
+  por decreto legislativo
+
+### Limitações
+
+- **Ementas sem conteúdo**, como "Altera a Lei nº 9.605, de 12 de fevereiro de 1998.",
+  recebem um tema praticamente aleatório: o modelo não sabe qual é o assunto
+  daquela lei.
+- **Ementas com vários assuntos** podem cair no tema secundário. Por exemplo, um
+  crédito extraordinário para ministérios foi para Direitos Humanos, mas seria
+  Finanças Públicas.
+- **Não foi aplicado um corte mínimo de similaridade**: na amostra, as notas dos
+  erros (0,29 a 0,34) se sobrepõem às dos acertos com nota baixa (0,27 a 0,34).
+  A nota fica gravada para que quem consome os dados possa filtrar as
+  classificações menos confiáveis.
