@@ -131,8 +131,8 @@ create table ouro.fato_despesas (
   id_deputado varchar(20) not null,
   numero_carteira_parlamentar varchar(50),                                                                                       
   numero_sub_cota int,                            
-  descricao_despesa varchar(200),                                                         
-  especificacao_despesa varchar(200),                              
+  descricao_despesa text,                                                         
+  especificacao_despesa text,                              
   fornecedor varchar(200),                              
   cnpj_cpf_fornecedor varchar(20),                              
   numero varchar(50),                              
@@ -155,7 +155,7 @@ create table ouro.fato_votacoes (
   id_proposicao varchar(30),                           
   id_evento varchar(30),                           
   aprovacao varchar(10),                              
-  descricao varchar(200),
+  descricao text,
   voto varchar(10),                       
   dataCarga timestamp,
 
@@ -170,6 +170,8 @@ create table ouro.fato_proposicoes (
   id_proposicao varchar(30) primary key not null,                             
   tipo_sigla varchar(20),                              
   tipo_codigo varchar(20),                                                   
-  ementa text,           
+  ementa text,
+  tema varchar(50),
+  similaridade_tema numeric(5,4)           
   dataCarga timestamp             
 )  

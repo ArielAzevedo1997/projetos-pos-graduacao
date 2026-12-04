@@ -1,0 +1,645 @@
+{
+  "name": "Pipeline Bussola Pública",
+  "nodes": [
+    {
+      "parameters": {
+        "command": "=cd /projeto && uv run camada_bronze.py --data_fim {{ $('Definir data_fim').item.json.data_fim }}"
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        176,
+        -16
+      ],
+      "id": "7c8b2844-bef2-44cc-abf9-e7d56ba8095a",
+      "name": "Camada Bronze"
+    },
+    {
+      "parameters": {
+        "command": "=cd /projeto && uv run camada_silver.py --data_fim {{ $('Definir data_fim').item.json.data_fim }}"
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        384,
+        -16
+      ],
+      "id": "1da72655-350c-4dba-940c-563712b3b8af",
+      "name": "Camada Silver"
+    },
+    {
+      "parameters": {
+        "command": "cd /projeto && uv run camada_ouro.py"
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        592,
+        -16
+      ],
+      "id": "0719f487-be10-4365-9b7e-a211dd865340",
+      "name": "Camada Ouro"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -240,
+        -16
+      ],
+      "id": "62c240d7-206e-4da3-9350-713403fa552b",
+      "name": "Gatilho do Pipeline"
+    },
+    {
+      "parameters": {
+        "command": "cd /projeto && uv run limpeza_bronze.py"
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        800,
+        -16
+      ],
+      "id": "36360e06-89c9-4c54-9691-f06bc68e367c",
+      "name": "Limpeza Bronze"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1c9e1ad2-c985-4a4e-92a3-a15cc51f123d",
+              "name": "data_fim",
+              "value": "={{ $now.format('yyyy-MM-dd') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -32,
+        -16
+      ],
+      "id": "824a6f19-cbf6-413e-b5b0-da2f51e0cd55",
+      "name": "Definir data_fim"
+    },
+    {
+      "parameters": {
+        "content": "## Pipeline Dados: ingestão -> transformação -> disponibilização das tabelas",
+        "height": 272,
+        "width": 1312
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -304,
+        -96
+      ],
+      "id": "8fa872ac-35ee-4cef-b64f-3e27f5ad6bfc",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/embeddings",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"text-embedding-3-small\",\n  \"input\": {{ JSON.stringify($input.all().map(item => item.json.descricao)) }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        656,
+        288
+      ],
+      "id": "c5d3486f-522f-42f5-bbc2-238a49096983",
+      "name": "Embedding dos Temas",
+      "executeOnce": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "openAiApi": {
+          "id": "UMCq6hNUjlAOnDbj",
+          "name": "Bussola_Publica key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const temas = [\n  {\n    tema: \"Saúde\",\n    descricao: \"Saúde: SUS, hospitais, atendimento médico, medicamentos, vacinação, doenças, saúde mental, planos de saúde, profissionais de saúde\"\n  },\n  {\n    tema: \"Educação\",\n    descricao: \"Educação: escolas, universidades, ensino básico e superior, professores, alunos, bolsas de estudo, alfabetização, merenda escolar\"\n  },\n  {\n    tema: \"Tributação e Finanças Públicas\",\n    descricao: \"Tributação e Finanças Públicas: impostos, contribuições, isenções e benefícios fiscais, Imposto de Renda, reforma tributária, orçamento público, dívida pública\"\n  },\n  {\n    tema: \"Economia e Consumidor\",\n    descricao: \"Economia e Consumidor: comércio, indústria, empresas, bancos, crédito, juros, defesa do consumidor, concorrência, empreendedorismo\"\n  },\n  {\n    tema: \"Trabalho e Previdência\",\n    descricao: \"Trabalho e Previdência: emprego, salário, CLT, direitos trabalhistas, sindicatos, aposentadoria, INSS, previdência social\"\n  },\n  {\n    tema: \"Tecnologia e Comunicação\",\n    descricao: \"Tecnologia e Comunicação: internet, dados pessoais, inteligência artificial, telecomunicações, inovação, ciência, mídia, radiodifusão, crimes cibernéticos\"\n  },\n  {\n    tema: \"Meio Ambiente\",\n    descricao: \"Meio Ambiente: desmatamento, florestas, clima, poluição, recursos hídricos, saneamento, resíduos sólidos, proteção animal, unidades de conservação\"\n  },\n  {\n    tema: \"Segurança Pública e Justiça\",\n    descricao: \"Segurança Pública e Justiça: crimes, penas, Código Penal, polícia, sistema prisional, violência, armas, drogas, processo judicial, tribunais\"\n  },\n  {\n    tema: \"Agropecuária\",\n    descricao: \"Agropecuária: agricultura, pecuária, produtores rurais, agronegócio, agricultura familiar, defensivos agrícolas, reforma agrária, pesca\"\n  },\n  {\n    tema: \"Infraestrutura, Transporte e Energia\",\n    descricao: \"Infraestrutura, Transporte e Energia: rodovias, ferrovias, portos, aeroportos, trânsito, mobilidade urbana, energia elétrica, combustíveis, petróleo, gás natural, pré-sal, mineração, obras públicas, habitação popular, moradia\"\n  },\n  {\n    tema: \"Direitos Humanos e Assistência Social\",\n    descricao: \"Direitos Humanos e Assistência Social: mulheres, crianças e adolescentes, idosos, pessoas com deficiência, igualdade racial, povos indígenas, família, programas sociais, combate à fome\"\n  },\n  { tema: \"Administração Pública e Sistema Político\", \n    descricao: \"Administração Pública e Sistema Político: servidores públicos, cargos e carreiras do Estado, órgãos e estrutura do governo, licitações e contratos públicos, transparência, combate à corrupção, eleições, partidos políticos, mandatos, transição de governo\" \n  }\n];\n\nreturn temas.map(t => ({ json: t }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        288
+      ],
+      "id": "48698eee-445b-41ef-a8db-27e970b8e001",
+      "name": "Lista Temas"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select id_proposicao, ementa\nfrom ouro.fato_proposicoes\nwhere tema is null\n  and ementa is not null\n  and trim(ementa) <> ''\n  and tipo_sigla in ('PL', 'PDL', 'PLP', 'MPV', 'PLN', 'PEC')\norder by id_proposicao\nlimit 500;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        864,
+        288
+      ],
+      "id": "bcc7e958-4d63-436c-b384-0c7d17f2e975",
+      "name": "Buscar Proposições",
+      "credentials": {
+        "postgres": {
+          "id": "9n9X6KJh1lnQCBLS",
+          "name": "Conexao Bussola Publica"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/embeddings",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"text-embedding-3-small\",\n  \"input\": {{ JSON.stringify($input.all().map(item => item.json.ementa)) }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1056,
+        288
+      ],
+      "id": "eea9d6f7-2857-4981-b147-aa1dd4e08841",
+      "name": "Embedding das Ementas",
+      "executeOnce": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "openAiApi": {
+          "id": "UMCq6hNUjlAOnDbj",
+          "name": "Bussola_Publica key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Temas: o nome vem da \"Lista de temas\", o vetor vem dos \"Embeddings dos temas\"\nconst listaTemas = $('Lista Temas').all();\nconst vetoresTemas = $('Embedding dos Temas').first().json.data;\n\nconst temas = vetoresTemas.map(v => ({\n  tema: listaTemas[v.index].json.tema,\n  vetor: v.embedding\n}));\n\n// 2. Proposições: o id vem da \"Buscar proposições\", o vetor vem dos \"Embeddings das ementas\"\nconst proposicoes = $('Buscar Proposições').all();\nconst vetoresEmentas = $('Embedding das Ementas').first().json.data;\n\n// 3. Similaridade de cosseno\n//    Os vetores da OpenAI já vêm com tamanho 1, então o cosseno é só o produto escalar\nfunction similaridade(a, b) {\n  let soma = 0;\n  for (let i = 0; i < a.length; i++) {\n    soma += a[i] * b[i];\n  }\n  return soma;\n}\n\n// 4. Homenagens seguem fórmulas fixas: uma regra de texto resolve melhor que o embedding\nconst padraoHomenagem = /Dia Nacional|Semana Nacional|Mês Nacional|Capital Nacional|Livro dos Heróis|patron[oa]|^Denomina|homenage/i;\n\n// 5. Para cada ementa: primeiro a regra; se não bater, compara com os 12 temas\nreturn vetoresEmentas.map(v => {\n  const proposicao = proposicoes[v.index].json;\n\n  if (padraoHomenagem.test(proposicao.ementa)) {\n    return {\n      json: {\n        id_proposicao: proposicao.id_proposicao,\n        ementa: proposicao.ementa,\n        tema: \"Homenagens e Datas Comemorativas\",\n        similaridade_tema: null\n      }\n    };\n  }\n\n  let melhorTema = null;\n  let melhorNota = -1;\n\n  for (const t of temas) {\n    const nota = similaridade(v.embedding, t.vetor);\n    if (nota > melhorNota) {\n      melhorNota = nota;\n      melhorTema = t.tema;\n    }\n  }\n\n  return {\n    json: {\n      id_proposicao: proposicao.id_proposicao,\n      ementa: proposicao.ementa,\n      tema: melhorTema,\n      similaridade_tema: Number(melhorNota.toFixed(4))\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        288
+      ],
+      "id": "a581ebb9-436e-469e-8500-5fef1bb7702d",
+      "name": "Calcular Tema"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "schema": {
+          "__rl": true,
+          "value": "ouro",
+          "mode": "list",
+          "cachedResultName": "ouro"
+        },
+        "table": {
+          "__rl": true,
+          "value": "fato_proposicoes",
+          "mode": "list",
+          "cachedResultName": "fato_proposicoes"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ano": 0,
+            "mes": 0,
+            "similaridade_tema": "={{ $json.similaridade_tema }}",
+            "id_proposicao": "={{ $json.id_proposicao }}",
+            "tema": "={{ $json.tema }}"
+          },
+          "matchingColumns": [
+            "id_proposicao"
+          ],
+          "schema": [
+            {
+              "id": "ano",
+              "displayName": "ano",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mes",
+              "displayName": "mes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "data_apresentacao",
+              "displayName": "data_apresentacao",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "id_proposicao",
+              "displayName": "id_proposicao",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "tipo_sigla",
+              "displayName": "tipo_sigla",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tipo_codigo",
+              "displayName": "tipo_codigo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ementa",
+              "displayName": "ementa",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "datacarga",
+              "displayName": "datacarga",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tema",
+              "displayName": "tema",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "similaridade_tema",
+              "displayName": "similaridade_tema",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1472,
+        288
+      ],
+      "id": "96a4af4f-b484-4e19-8a17-8017c3dcc877",
+      "name": "Gravar Tema Proposições",
+      "credentials": {
+        "postgres": {
+          "id": "9n9X6KJh1lnQCBLS",
+          "name": "Conexao Bussola Publica"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Camada IA -> embedding das preposições",
+        "height": 272,
+        "width": 1312,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        368,
+        224
+      ],
+      "id": "8cd2fe71-79d5-44cd-b6d8-8dc02f7ef574",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -240,
+        672
+      ],
+      "id": "d2da7e73-b5da-4ae2-922d-f362874aa0bb",
+      "name": "Gatilho E-mail Semanal"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "with votacoes_semana as (\n  select id_proposicao,\n         count(distinct id_votacao) as qtd_votacoes\n  from ouro.fato_votacoes\n  where dataHoraRegistro >= now() - interval '7 days' \n  group by id_proposicao\n)\nselect p.id_proposicao,\n       p.tipo_sigla,\n       p.tema,\n       p.ementa,\n       p.data_apresentacao,\n       coalesce(v.qtd_votacoes, 0) as qtd_votacoes,\n       10 * coalesce(v.qtd_votacoes, 0)\n         + case p.tipo_sigla\n             when 'PEC' then 5\n             when 'MPV' then 4\n             when 'PLP' then 3\n             when 'PL'  then 2\n             else 1\n           end as pontuacao,\n       'https://www.camara.leg.br/proposicoesWeb/fichadetramitacao?idProposicao='\n         || p.id_proposicao as link\nfrom ouro.fato_proposicoes p\nleft join votacoes_semana v on v.id_proposicao = p.id_proposicao\nwhere p.tipo_sigla in ('PL', 'PDL', 'PLP', 'MPV', 'PLN', 'PEC')\n  and p.ementa not ilike 'Aprova o ato que%'\n  and (v.id_proposicao is not null\n       or p.data_apresentacao >= now() - interval '7 days')\norder by pontuacao desc, p.data_apresentacao desc\nlimit 5;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -32,
+        672
+      ],
+      "id": "3c1b556c-536e-4915-b1ab-1112f3d3573c",
+      "name": "Top 5 da Semana",
+      "credentials": {
+        "postgres": {
+          "id": "9n9X6KJh1lnQCBLS",
+          "name": "Conexao Bussola Publica"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "##  Email semanal das 5 proposições mais relevantes da semana",
+        "height": 272,
+        "width": 944,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        592
+      ],
+      "id": "fa09fb34-1b33-46bf-8974-f3b8c1eacb4a",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. As 5 proposições que vieram da consulta\nconst proposicoes = $input.all().map(item => item.json);\n\n// 2. Período da semana para o assunto (o $now já respeita o fuso de São Paulo)\nconst fim = $now.toFormat('dd/MM/yyyy');\nconst inicio = $now.minus({ days: 7 }).toFormat('dd/MM/yyyy');\n\n// 3. Uma linha de tabela por proposição\nconst linhas = proposicoes.map((p, i) => `\n  <tr>\n    <td style=\"padding:12px; border-bottom:1px solid #ddd; vertical-align:top; font-size:20px;\">\n      <strong>${i + 1}</strong>\n    </td>\n    <td style=\"padding:12px; border-bottom:1px solid #ddd;\">\n      <strong>${p.tipo_sigla}</strong> · ${p.tema ?? 'Sem tema'}<br>\n      ${p.ementa}<br>\n      <small>Votações na semana: ${p.qtd_votacoes} · <a href=\"${p.link}\">Ver na Câmara</a></small>\n    </td>\n  </tr>`).join('');\n\n// 4. O e-mail completo\nconst html = `\n  <div style=\"font-family: Arial, sans-serif; max-width: 640px;\">\n    <h2>Bússola Pública: as 5 proposições da semana</h2>\n    <p>Período: ${inicio} a ${fim}</p>\n    <table style=\"border-collapse: collapse; width: 100%;\">\n      ${linhas}\n    </table>\n    <p style=\"color:#888; font-size:12px;\">\n      Relevância: 10 pontos por votação na semana + peso do tipo (PEC 5, MPV 4, PLP 3, PL 2, demais 1).\n      Temas classificados automaticamente por embeddings.\n    </p>\n  </div>`;\n\n// 5. Um único item: um único e-mail\nreturn [{\n  json: {\n    assunto: `Bússola Pública: proposições da semana (${inicio} a ${fim})`,\n    html: html\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        176,
+        672
+      ],
+      "id": "2ca7a930-d825-4333-a0e7-72ac79e59ef9",
+      "name": "Montar E-mail"
+    },
+    {
+      "parameters": {
+        "fromEmail": "arieltreinosmiguel@gmail.com",
+        "toEmail": "arieltreinosmiguel@gmail.com",
+        "subject": "={{ $json.assunto }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        384,
+        672
+      ],
+      "id": "1988d947-ab50-42e2-8992-13d581fed722",
+      "name": "Enviar E-mail",
+      "webhookId": "4802aa7e-a44e-4b6b-bc83-37787e97a1a8",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "smtp": {
+          "id": "uqntvp58ENoy1xi7",
+          "name": "Credencial Gmail"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Camada Bronze": {
+      "main": [
+        [
+          {
+            "node": "Camada Silver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Camada Silver": {
+      "main": [
+        [
+          {
+            "node": "Camada Ouro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gatilho do Pipeline": {
+      "main": [
+        [
+          {
+            "node": "Definir data_fim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Camada Ouro": {
+      "main": [
+        [
+          {
+            "node": "Limpeza Bronze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Definir data_fim": {
+      "main": [
+        [
+          {
+            "node": "Camada Bronze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lista Temas": {
+      "main": [
+        [
+          {
+            "node": "Embedding dos Temas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embedding dos Temas": {
+      "main": [
+        [
+          {
+            "node": "Buscar Proposições",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Proposições": {
+      "main": [
+        [
+          {
+            "node": "Embedding das Ementas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embedding das Ementas": {
+      "main": [
+        [
+          {
+            "node": "Calcular Tema",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular Tema": {
+      "main": [
+        [
+          {
+            "node": "Gravar Tema Proposições",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpeza Bronze": {
+      "main": [
+        [
+          {
+            "node": "Lista Temas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gatilho E-mail Semanal": {
+      "main": [
+        [
+          {
+            "node": "Top 5 da Semana",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Top 5 da Semana": {
+      "main": [
+        [
+          {
+            "node": "Montar E-mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar E-mail": {
+      "main": [
+        [
+          {
+            "node": "Enviar E-mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f2fae3f9-7411-4fd6-9304-42b4544360d6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "156b0fd119e3bf3b34e17a21e12b6f516ab9a7c49c2b37327537b22cde2b787b"
+  },
+  "id": "hyGCgbQhWCvAqMZM",
+  "tags": []
+}
