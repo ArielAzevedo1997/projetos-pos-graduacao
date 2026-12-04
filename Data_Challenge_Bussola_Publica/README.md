@@ -4,7 +4,6 @@ Pipeline de dados que coleta, organiza e classifica por tema, com IA, a atividad
 da Câmara dos Deputados, transformando dados públicos em inteligência legislativa
 pronta para virar produto.
 
-## Visão geral
 
 ## O problema
 
@@ -366,11 +365,11 @@ schema `ouro`:
 
 | Campo | Valor |
 |---|---|
-| Host | `[host do pooler]` |
+| Host | `aws-1-us-west-2.pooler.supabase.com` |
 | Porta | `5432` |
 | Banco | `postgres` |
-| Usuário | `leitor_bussola.[id_do_projeto]` |
-| Senha | `[senha do leitor]` |
+| Usuário | `leitor_bussola.bxbevbngfrhcembzisqo` |
+| Senha | `LEITOR_BUSSOLA_SUPABASE` |
 
 Exemplo de consulta:
 
