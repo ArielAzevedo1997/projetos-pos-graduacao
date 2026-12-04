@@ -267,3 +267,127 @@ o padrão é previsível, embeddings onde é preciso entender o significado.
 | Relevância por pontuação: 10 por votação na semana + peso do tipo (PEC 5, MPV 4, PLP 3, PL 2, demais 1) | Usar só votações deixava o e-mail com menos de 5 itens em semanas de pouca votação. A pontuação prioriza as proposições votadas e completa com as recém-apresentadas de maior peso. |
 | Renovações de concessão de rádio e TV excluídas do e-mail | São atos burocráticos e numerosos; não devem ocupar o lugar das proposições relevantes. |
 | Cada proposição com link para a página da Câmara | Algumas ementas são pouco informativas; o link permite ao leitor ir direto à fonte. |
+
+
+## Como rodar
+
+### Pré-requisitos
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- Um banco PostgreSQL (o projeto usa o [Supabase](https://supabase.com), plano gratuito)
+- Uma chave de API da [OpenAI](https://platform.openai.com) (para a camada de IA)
+- Uma conta Gmail com [senha de app](https://myaccount.google.com/apppasswords) (para o e-mail semanal)
+
+### 1. Clonar o repositório
+
+```bash
+git clone https://github.com/ArielAzevedo1997/projetos-pos-graduacao.git
+cd projetos-pos-graduacao/Data_Challenge_Bussola_Publica
+```
+
+### 2. Criar as tabelas
+
+No SQL Editor do banco, execute o conteúdo de `DDLs/ddls_criacao`. Ele cria os
+schemas `silver` e `ouro` com todas as tabelas.
+
+### 3. Configurar a conexão com o banco
+
+Crie um arquivo `.env` na pasta `Data_Challenge_Bussola_Publica`:
+
+```
+user=seu_usuario
+password=sua_senha
+host=seu_host
+port=5432
+dbname=postgres
+```
+
+O `.env` está no `.gitignore` e nunca deve ser enviado ao GitHub.
+
+### 4. Subir o n8n
+
+```bash
+docker compose up -d --build
+```
+
+A imagem é a oficial do n8n com o `uv` adicionado. A pasta do projeto é montada no
+container em `/projeto`, e os scripts Python são executados pelo nó *Execute Command*.
+Na primeira execução, o `uv` instala as dependências automaticamente.
+
+Acesse `http://localhost:5678` e crie o usuário do n8n.
+
+### 5. Importar o workflow e criar as credenciais
+
+1. No n8n, crie um workflow vazio, abra o menu **⋯** e use **Import from File**
+   com o arquivo `n8n/pipeline_bussola_publica.json`.
+2. Crie as três credenciais e associe aos nós que as usam:
+   - **Postgres**: os mesmos dados do `.env`. No Supabase, ative *Ignore SSL Issues*.
+   - **OpenAI**: sua chave de API.
+   - **SMTP**: host `smtp.gmail.com`, porta `465`, SSL ligado, seu Gmail e a senha de app.
+3. No nó **Enviar E-mail**, troque os campos *From Email* e *To Email*.
+4. Clique em **Publish**. Os agendamentos só disparam com o workflow publicado,
+   e com o container em execução nos horários agendados.
+
+### Rodar sem o n8n (opcional)
+
+Para executar as camadas manualmente, com Python 3.14:
+
+```bash
+uv sync
+uv run camada_bronze.py --data_fim 2026-12-01
+uv run camada_silver.py --data_fim 2026-12-01
+uv run camada_ouro.py
+```
+
+Sem o `uv`: `pip install -r requirements.txt` e troque `uv run` por `python`.
+
+## Resultados
+
+**Workflow no n8n**, com os três fluxos: pipeline diário, classificação por IA e e-mail semanal:
+
+![Workflow do n8n](docs/imagens/01_workflow_n8n.png)
+
+**Execução agendada concluída com sucesso:**
+
+![Execução bem-sucedida no n8n](docs/imagens/02_execucao_sucesso_n8n.png)
+
+**E-mail semanal** com as 5 proposições mais relevantes:
+
+![E-mail semanal](docs/imagens/03_email_semanal.png)
+
+**Cobertura de 30 dias** de dados no banco:
+
+![Cobertura de 30 dias](docs/imagens/04_banco_30_dias.png)
+
+## Acesso ao banco (somente leitura)
+
+O banco pode ser consultado com um usuário que só tem permissão de leitura no
+schema `ouro`:
+
+| Campo | Valor |
+|---|---|
+| Host | `[host do pooler]` |
+| Porta | `5432` |
+| Banco | `postgres` |
+| Usuário | `leitor_bussola.[id_do_projeto]` |
+| Senha | `[senha do leitor]` |
+
+Exemplo de consulta:
+
+```sql
+select tema, count(*) from ouro.fato_proposicoes group by tema order by 2 desc;
+```
+
+## Próximos passos
+
+- **Dashboard** sobre a camada Ouro (Metabase ou Looker Studio), com os indicadores
+  que hoje ninguém mede: proposições por tema por semana, partidos que mais votam,
+  deputados mais ativos
+- **Alertas em tempo real** (Telegram ou Slack) quando surgir uma proposição de um
+  tema crítico para o cliente
+- **E-mail personalizado por cliente**, filtrando os temas de interesse de cada um
+- **Melhorar a classificação** de ementas pouco informativas, usando o texto
+  integral da proposição, e medir a qualidade com uma amostra rotulada maior
+- **Incluir votações simbólicas**, que hoje ficam de fora por não terem votos individuais
+- **Hospedar o n8n em um servidor na nuvem**, para não depender de um computador
+  ligado no horário do agendamento
