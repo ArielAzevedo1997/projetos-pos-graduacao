@@ -175,3 +175,22 @@ create table ouro.fato_proposicoes (
   similaridade_tema numeric(5,4)           
   dataCarga timestamp             
 )  
+
+-- Evolução: coluna de resumo executivo com IA + exposição somente leitura para o Explorador Web
+ALTER TABLE ouro.fato_proposicoes
+ADD COLUMN IF NOT EXISTS resumo_ia TEXT;
+
+GRANT USAGE ON SCHEMA ouro TO anon;
+GRANT SELECT ON ALL TABLES IN SCHEMA ouro TO anon;
+
+ALTER TABLE ouro.dim_partidos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ouro.dim_deputados ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ouro.fato_proposicoes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ouro.fato_votacoes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ouro.fato_despesas ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "leitura_anon_partidos" ON ouro.dim_partidos FOR SELECT TO anon USING (true);
+CREATE POLICY "leitura_anon_deputados" ON ouro.dim_deputados FOR SELECT TO anon USING (true);
+CREATE POLICY "leitura_anon_proposicoes" ON ouro.fato_proposicoes FOR SELECT TO anon USING (true);
+CREATE POLICY "leitura_anon_votacoes" ON ouro.fato_votacoes FOR SELECT TO anon USING (true);
+CREATE POLICY "leitura_anon_despesas" ON ouro.fato_despesas FOR SELECT TO anon USING (true);

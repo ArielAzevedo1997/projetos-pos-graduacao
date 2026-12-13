@@ -1,9 +1,10 @@
 # Bússola Pública
 
-Pipeline de dados que coleta, organiza e classifica por tema, com IA, a atividade
+Pipeline de dados que coleta, organiza, classifica por tema e resume com IA a atividade
 da Câmara dos Deputados, transformando dados públicos em inteligência legislativa
 pronta para virar produto.
 
+> **Painel Executivo ao Vivo (Explorador Web):** [https://ludnoe.github.io/bussola-publica-dash/](https://ludnoe.github.io/bussola-publica-dash/)
 
 ## O problema
 
@@ -22,7 +23,9 @@ e atualizados diariamente por uma API aberta. **O problema não é falta de dado
 - Ingestão diária, às 6h, dos dados abertos da Câmara (votações, deputados,
   proposições, partidos e despesas), organizada em camadas Bronze, Silver e Ouro
 - Classificação automática das proposições em 13 temas, usando embeddings da OpenAI
-- Um e-mail semanal com as 5 proposições mais relevantes da semana
+- Resumo executivo em 3 linhas (`resumo_ia`) com `gpt-4o-mini` e prompt anti-alucinação para `PL`, `PLP`, `PEC` e `MPV` relevantes
+- Alertas semanais com as 5 proposições mais relevantes via **E-mail** e **Telegram**
+- **Explorador Executivo ao Vivo** publicado no GitHub Pages e conectado à Data API somente leitura (RLS) do Supabase
 - Tudo orquestrado pelo n8n, rodando em Docker, com os dados no Supabase (PostgreSQL)
 
 ## Como o projeto resolve cada gargalo
@@ -32,8 +35,9 @@ e atualizados diariamente por uma API aberta. **O problema não é falta de dado
 | Não existe base de dados; os analistas usam planilhas pessoais | Banco PostgreSQL (Supabase) com camadas Bronze, Silver e Ouro, alimentado automaticamente todo dia às 6h |
 | Não há histórico organizado | A camada Ouro faz *upsert*: atualiza o que mudou e nunca apaga o que já foi carregado, então o histórico só cresce |
 | A classificação por tema é inconsistente: cada analista chama do que quer | Classificação automática em 13 temas fixos, com o mesmo critério para todas as proposições: embeddings da OpenAI + uma regra de texto para homenagens |
-| Os alertas dependem da memória do analista | E-mail automático toda segunda-feira com as 5 proposições mais relevantes da semana |
-| Nenhum indicador é medido | Tabelas fato e dimensão modeladas para consulta direta: proposições por tema, votações, votos por deputado e despesas da cota parlamentar |
+| Ementas técnicas são longas e difíceis de ler rápido | Camada generativa (`gpt-4o-mini`) gera resumos em 3 linhas restritos exclusivamente aos fatos da ementa |
+| Os alertas dependem da memória do analista | Envio automático semanal (E-mail e Telegram) com as 5 proposições mais relevantes e seus resumos |
+| Nenhum indicador é medido | Tabelas fato e dimensão modeladas + Painel Web ao vivo com proposições por tema, votos nominais por partido e cota parlamentar |
 
 ## Arquitetura
 
@@ -49,29 +53,38 @@ flowchart LR
         SI["Camada Silver<br/>limpeza e tipagem"]
         OU["Camada Ouro<br/>upsert em dimensões e fatos"]
         LB["Limpeza Bronze"]
-        IA["Camada IA<br/>embeddings + regra de homenagens"]
+        IA["Camada IA 1<br/>embeddings + regra de homenagens"]
+        RES["Camada IA 2<br/>resumo 3 linhas (gpt-4o-mini)"]
     end
 
     subgraph SUPA["Supabase · PostgreSQL"]
         SS[("schema silver")]
         SO[("schema ouro")]
+        REST["Data API Somente Leitura (RLS)"]
     end
 
-    OPENAI["OpenAI<br/>text-embedding-3-small"]
+    OPENAI["OpenAI<br/>text-embedding-3-small + gpt-4o-mini"]
+    DASH["Explorador Web<br/>GitHub Pages"]
 
-    subgraph EMAIL["n8n · toda segunda às 8h"]
+    subgraph ALERTAS["n8n · alerta semanal"]
         TOP["Top 5 da semana"]
         GM["E-mail via Gmail"]
+        TG["Bot no Telegram"]
     end
 
     API --> BR
     ARQ --> BR
-    BR --> SI --> OU --> LB --> IA
+    BR --> SI --> OU --> LB --> IA --> RES
     SI -. substitui .-> SS
     OU -. upsert .-> SO
     IA -. gera embeddings .-> OPENAI
     IA -. grava tema .-> SO
-    SO --> TOP --> GM
+    RES -. gera resumo .-> OPENAI
+    RES -. grava resumo_ia .-> SO
+    SO --> TOP
+    TOP --> GM
+    TOP --> TG
+    SO --> REST --> DASH
 ```
 
 ## Modelo de dados
@@ -105,6 +118,7 @@ erDiagram
         timestamp data_apresentacao
         varchar tema
         numeric similaridade_tema
+        text resumo_ia
     }
     fato_votacoes {
         varchar id_votacao PK
@@ -126,7 +140,7 @@ erDiagram
 |---|---|---|
 | `dim_partidos` | um partido | |
 | `dim_deputados` | um deputado | chave estrangeira para `dim_partidos` |
-| `fato_proposicoes` | uma proposição | `tema` e `similaridade_tema` são preenchidos pela Camada IA |
+| `fato_proposicoes` | uma proposição | `tema`, `similaridade_tema` e `resumo_ia` são preenchidos pela Camada IA |
 | `fato_votacoes` | o voto de um deputado em uma votação | chave composta: `id_votacao` + `id_deputado`; só entram votações nominais |
 | `fato_despesas` | um documento de despesa da cota parlamentar | |
 
@@ -134,9 +148,9 @@ Somente `dim_deputados → dim_partidos` tem chave estrangeira no banco.
 As demais ligações são lógicas (feitas por `join`), sem constraint.
 
 
-## Camada de IA: classificação por tema
+## Camada de IA: classificação por tema e resumo executivo
 
-### Como funciona
+### Como funciona a classificação por tema
 
 Logo depois da camada Ouro, o n8n:
 
@@ -153,6 +167,14 @@ Logo depois da camada Ouro, o n8n:
 
 Por usar `tema is null`, o processo é incremental: cada execução só classifica o
 que ainda falta.
+
+### Resumo executivo em 3 linhas (`resumo_ia`)
+
+Na sequência da classificação, o fluxo seleciona em lotes controlados (nó `Limit 1` + `Execute Once`) até 25 proposições com `resumo_ia IS NULL` priorizando `PEC`, `MPV`, `PLP` e `PL` (excluindo homenagens por FinOps) e chama o modelo `gpt-4o-mini` com prompt anti-alucinação:
+
+- Estruturado em 3 linhas curtas (o que propõe, público/setor e escopo/restrição)
+- Travado exclusivamente aos fatos presentes na ementa oficial (quando uma informação não existe na ementa, o modelo explicita `"Não especificado na ementa"`)
+- Exibido diretamente no **Explorador Web**, no **E-mail semanal** e nos alertas do **Telegram**
 
 ### Os "prompts": descrição dos temas
 
@@ -237,6 +259,7 @@ o padrão é previsível, embeddings onde é preciso entender o significado.
 | *Upsert* com `WHERE ... IS DISTINCT FROM` | Só reescreve linhas que realmente mudaram. No plano Nano do Supabase, reescrever centenas de milhares de linhas iguais todo dia esgotava o orçamento de Disk IO e deixava o banco instável. |
 | Janela diária de 30 dias, e não carga do ano inteiro | Garante os 30 dias exigidos e capta atualizações tardias da API. Como o *upsert* é idempotente, a sobreposição entre dias não duplica dados. |
 | Colunas de texto livre como `text`, e não `varchar(n)` | Descrições de votações e despesas ultrapassavam o tamanho fixo e quebravam a carga. |
+| Exposição Data API com RLS `SELECT` apenas no schema `ouro` | Permite que o Explorador Web consulte os indicadores em tempo real direto no navegador sem expor chaves administrativas nem os schemas `silver`/`bronze`. |
 
 ### Orquestração e confiabilidade
 
@@ -253,19 +276,19 @@ o padrão é previsível, embeddings onde é preciso entender o significado.
 
 | Decisão | Por quê |
 |---|---|
-| Embeddings + similaridade, e não um modelo de chat | É determinístico (a mesma ementa sempre recebe o mesmo tema), rápido e barato: classificar 6.285 proposições custou cerca de 1 centavo de dólar. |
+| Embeddings + similaridade para classificação e `gpt-4o-mini` para resumo | Embeddings são determinísticos e muito baratos (~1 centavo de dólar para 6 mil textos); o `gpt-4o-mini` atua apenas nos resumos executivos de 3 linhas. |
 | Embeddings não são salvos no banco | Cada vetor ocupa cerca de 6 KB por linha. Com o limite de 500 MB, só o tema e a nota de similaridade são gravados. |
-| Processamento em lotes de 500 | Controla a memória do n8n (cerca de 14 MB por lote) e fica abaixo do limite de textos por chamada da OpenAI. |
-| Classificar só PL, PDL, PLP, MPV, PLN e PEC | São os tipos cuja ementa descreve o assunto. Nos demais (pareceres, emendas, requerimentos), a ementa descreve o trâmite. |
+| Processamento em lotes de 500 (temas) e 25 (resumos com `Limit 1`) | Controla memória/custos e impede loops multiplicados entre nós no n8n. |
+| Classificar apenas atos substantivos e resumir `PL`, `PLP`, `PEC` e `MPV` fora de Homenagens | Evita gastar tokens em requerimentos burocráticos e homenagens (economia ~96% via FinOps). |
 | Regra de texto para Homenagens | Ver a seção Camada de IA: o tema descreve um tipo de ato, não um assunto, e confundia o embedding. |
 
-### E-mail semanal
+### Alertas semanais (E-mail e Telegram)
 
 | Decisão | Por quê |
 |---|---|
-| Relevância por pontuação: 10 por votação na semana + peso do tipo (PEC 5, MPV 4, PLP 3, PL 2, demais 1) | Usar só votações deixava o e-mail com menos de 5 itens em semanas de pouca votação. A pontuação prioriza as proposições votadas e completa com as recém-apresentadas de maior peso. |
-| Renovações de concessão de rádio e TV excluídas do e-mail | São atos burocráticos e numerosos; não devem ocupar o lugar das proposições relevantes. |
-| Cada proposição com link para a página da Câmara | Algumas ementas são pouco informativas; o link permite ao leitor ir direto à fonte. |
+| Relevância por pontuação: 10 por votação na semana + peso do tipo (PEC 5, MPV 4, PLP 3, PL 2, demais 1) | Usar só votações deixava o relatório com menos de 5 itens em semanas de pouca votação. A pontuação prioriza as proposições votadas e completa com as recém-apresentadas de maior peso. |
+| Renovações de concessão de rádio e TV excluídas do Top 5 | São atos burocráticos e numerosos; não devem ocupar o lugar das proposições relevantes. |
+| Envio paralelo em E-mail HTML e Telegram com `resumo_ia` e link oficial | O e-mail traz a ementa + bloco de resumo executivo; o Telegram prioriza o resumo em 3 linhas para leitura rápida no celular. |
 
 
 ## Como rodar
@@ -276,6 +299,7 @@ o padrão é previsível, embeddings onde é preciso entender o significado.
 - Um banco PostgreSQL (o projeto usa o [Supabase](https://supabase.com), plano gratuito)
 - Uma chave de API da [OpenAI](https://platform.openai.com) (para a camada de IA)
 - Uma conta Gmail com [senha de app](https://myaccount.google.com/apppasswords) (para o e-mail semanal)
+- Um bot no Telegram criado via `@BotFather` e seu `Chat ID` (para os alertas no Telegram)
 
 ### 1. Clonar o repositório
 
@@ -284,10 +308,11 @@ git clone https://github.com/ArielAzevedo1997/projetos-pos-graduacao.git
 cd projetos-pos-graduacao/Data_Challenge_Bussola_Publica
 ```
 
-### 2. Criar as tabelas
+### 2. Criar as tabelas e liberar leitura para o Dash
 
 No SQL Editor do banco, execute o conteúdo de `DDLs/ddls_criacao`. Ele cria os
-schemas `silver` e `ouro` com todas as tabelas.
+schemas `silver` e `ouro`, adiciona a coluna `resumo_ia` e configura as políticas RLS de leitura (`SELECT`) no schema `ouro`.
+Em **Project Settings → Data API → Exposed schemas** no Supabase, inclua o schema `ouro` caso utilize o Explorador Web.
 
 ### 3. Configurar a conexão com o banco
 
@@ -319,10 +344,11 @@ Acesse `http://localhost:5678` e crie o usuário do n8n.
 
 1. No n8n, crie um workflow vazio, abra o menu **⋯** e use **Import from File**
    com o arquivo `n8n/pipeline_bussola_publica.json`.
-2. Crie as três credenciais e associe aos nós que as usam:
+2. Crie as quatro credenciais e associe aos nós que as usam:
    - **Postgres**: os mesmos dados do `.env`. No Supabase, ative *Ignore SSL Issues*.
-   - **OpenAI**: sua chave de API.
+   - **OpenAI**: sua chave de API (usada nos nós de Embeddings e em *Gerar Resumo IA*).
    - **SMTP**: host `smtp.gmail.com`, porta `465`, SSL ligado, seu Gmail e a senha de app.
+   - **Telegram API**: o token do seu bot gerado no `@BotFather` e o `Chat ID` no nó *Enviar Telegram*.
 3. No nó **Enviar E-mail**, troque os campos *From Email* e *To Email*.
 4. Clique em **Publish**. Os agendamentos só disparam com o workflow publicado,
    e com o container em execução nos horários agendados.
@@ -342,7 +368,10 @@ Sem o `uv`: `pip install -r requirements.txt` e troque `uv run` por `python`.
 
 ## Resultados
 
-**Workflow no n8n**, com os três fluxos: pipeline diário, classificação por IA e e-mail semanal:
+**Explorador Executivo ao Vivo (Dashboard Web):**
+- Acesse em produção: **[https://ludnoe.github.io/bussola-publica-dash/](https://ludnoe.github.io/bussola-publica-dash/)**
+
+**Workflow no n8n**, com os três fluxos: pipeline diário, classificação/resumo por IA e alertas semanais (E-mail + Telegram):
 
 ![Workflow do n8n](docs/imagens/01_workflow_n8n.png)
 
@@ -377,16 +406,21 @@ Exemplo de consulta:
 select tema, count(*) from ouro.fato_proposicoes group by tema order by 2 desc;
 ```
 
-## Próximos passos
+## Evoluções entregues & Próximos passos
 
-- **Dashboard** sobre a camada Ouro (Metabase ou Looker Studio), com os indicadores
-  que hoje ninguém mede: proposições por tema por semana, partidos que mais votam,
-  deputados mais ativos
-- **Alertas em tempo real** (Telegram ou Slack) quando surgir uma proposição de um
-  tema crítico para o cliente
+### Já implementado nesta entrega unificada
+- ✅ **Dashboard sobre a camada Ouro (Explorador Web):** publicado no GitHub Pages (`https://ludnoe.github.io/bussola-publica-dash/`) com indicadores por tema, votos nominais por partido, cota parlamentar e busca com resumos IA
+- ✅ **Alertas pelo Telegram:** nó integrado em paralelo ao e-mail semanal no n8n
+- ✅ **Resumos executivos em 3 linhas (`resumo_ia`):** gerados via `gpt-4o-mini` com prompt anti-alucinação e filtro FinOps
+
+### Próximos passos futuros
 - **E-mail personalizado por cliente**, filtrando os temas de interesse de cada um
 - **Melhorar a classificação** de ementas pouco informativas, usando o texto
   integral da proposição, e medir a qualidade com uma amostra rotulada maior
 - **Incluir votações simbólicas**, que hoje ficam de fora por não terem votos individuais
 - **Hospedar o n8n em um servidor na nuvem**, para não depender de um computador
   ligado no horário do agendamento
+
+## Autoria (Dupla)
+- **Ariel Azevedo** (`@ArielAzevedo1997`) — Engenharia de Dados em Camadas (Bronze/Silver/Ouro), Docker + n8n, Classificação Híbrida (Embeddings + Regex) e E-mail Semanal
+- **Danilo** (`@ludnoe`) — Camada Generativa (`resumo_ia` anti-alucinação), Alertas no Telegram, Exposição Data API (RLS) e Explorador Web (`bussola-publica-dash`)
