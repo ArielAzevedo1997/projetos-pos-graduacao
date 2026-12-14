@@ -279,7 +279,7 @@ o padrão é previsível, embeddings onde é preciso entender o significado.
 | Embeddings + similaridade para classificação e `gpt-4o-mini` para resumo | Embeddings são determinísticos e muito baratos (~1 centavo de dólar para 6 mil textos); o `gpt-4o-mini` atua apenas nos resumos executivos de 3 linhas. |
 | Embeddings não são salvos no banco | Cada vetor ocupa cerca de 6 KB por linha. Com o limite de 500 MB, só o tema e a nota de similaridade são gravados. |
 | Processamento em lotes de 500 (temas) e 25 (resumos com `Limit 1`) | Controla memória/custos e impede loops multiplicados entre nós no n8n. |
-| Classificar apenas atos substantivos e resumir `PL`, `PLP`, `PEC` e `MPV` fora de Homenagens | Evita gastar tokens em requerimentos burocráticos e homenagens (economia ~96% via FinOps). |
+| Classificar apenas atos substantivos e resumir `PL`, `PLP`, `PEC` e `MPV` fora de Homenagens | Evita gastar tokens em requerimentos burocráticos e homenagens, direcionando a camada generativa para proposições de maior impacto (FinOps). |
 | Regra de texto para Homenagens | Ver a seção Camada de IA: o tema descreve um tipo de ato, não um assunto, e confundia o embedding. |
 
 ### Alertas semanais (E-mail e Telegram)

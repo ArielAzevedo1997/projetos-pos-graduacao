@@ -120,7 +120,7 @@
         "specifyBody": "json",
         "jsonBody": "={\n  \"model\": \"text-embedding-3-small\",\n  \"input\": {{ JSON.stringify($input.all().map(item => item.json.descricao)) }}\n}",
         "options": {
-          "allowUnauthorizedCerts": true
+          "allowUnauthorizedCerts": false
         }
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -185,7 +185,7 @@
         "specifyBody": "json",
         "jsonBody": "={\n  \"model\": \"text-embedding-3-small\",\n  \"input\": {{ JSON.stringify($input.all().map(item => item.json.ementa)) }}\n}",
         "options": {
-          "allowUnauthorizedCerts": true
+          "allowUnauthorizedCerts": false
         }
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -450,8 +450,8 @@
     },
     {
       "parameters": {
-        "fromEmail": "ludsisano@gmail.com",
-        "toEmail": "ludsisano@gmail.com",
+        "fromEmail": "Bússola Pública <arieltreinosmiguel@gmail.com>",
+        "toEmail": "arieltreinosmiguel@gmail.com, ludsisano@gmail.com",
         "subject": "={{ $json.assunto }}",
         "html": "={{ $json.html }}",
         "options": {
@@ -516,9 +516,6 @@
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "ano": 0,
-            "mes": 0,
-            "similaridade_tema": 0,
             "id_proposicao": "={{ $('Buscar para Resumo').item.json.id_proposicao }}",
             "resumo_ia": "={{ $json.choices[0].message.content.trim() }}"
           },
@@ -533,7 +530,8 @@
               "defaultMatch": false,
               "display": true,
               "type": "number",
-              "canBeUsedToMatch": true
+              "canBeUsedToMatch": true,
+              "removed": true
             },
             {
               "id": "mes",
@@ -542,7 +540,8 @@
               "defaultMatch": false,
               "display": true,
               "type": "number",
-              "canBeUsedToMatch": true
+              "canBeUsedToMatch": true,
+              "removed": true
             },
             {
               "id": "data_apresentacao",
@@ -551,7 +550,8 @@
               "defaultMatch": false,
               "display": true,
               "type": "dateTime",
-              "canBeUsedToMatch": true
+              "canBeUsedToMatch": true,
+              "removed": true
             },
             {
               "id": "id_proposicao",
@@ -570,7 +570,8 @@
               "defaultMatch": false,
               "display": true,
               "type": "string",
-              "canBeUsedToMatch": true
+              "canBeUsedToMatch": true,
+              "removed": true
             },
             {
               "id": "tipo_codigo",
@@ -579,7 +580,8 @@
               "defaultMatch": false,
               "display": true,
               "type": "string",
-              "canBeUsedToMatch": true
+              "canBeUsedToMatch": true,
+              "removed": true
             },
             {
               "id": "ementa",
@@ -588,7 +590,8 @@
               "defaultMatch": false,
               "display": true,
               "type": "string",
-              "canBeUsedToMatch": true
+              "canBeUsedToMatch": true,
+              "removed": true
             },
             {
               "id": "tema",
@@ -597,7 +600,8 @@
               "defaultMatch": false,
               "display": true,
               "type": "string",
-              "canBeUsedToMatch": true
+              "canBeUsedToMatch": true,
+              "removed": true
             },
             {
               "id": "similaridade_tema",
@@ -606,7 +610,8 @@
               "defaultMatch": false,
               "display": true,
               "type": "number",
-              "canBeUsedToMatch": true
+              "canBeUsedToMatch": true,
+              "removed": true
             },
             {
               "id": "datacarga",
@@ -615,7 +620,8 @@
               "defaultMatch": false,
               "display": true,
               "type": "dateTime",
-              "canBeUsedToMatch": true
+              "canBeUsedToMatch": true,
+              "removed": true
             },
             {
               "id": "resumo_ia",
@@ -657,7 +663,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({\n  model: 'gpt-4o-mini',\n  temperature: 0.1,\n  max_tokens: 220,\n  messages: [\n    {\n      role: 'system',\n      content: 'Você é analista sênior de relações governamentais da consultoria Bússola Pública. Escreva em português claro e objetivo para executivos. Regra obrigatória: baseie-se EXCLUSIVAMENTE nos fatos presentes na ementa fornecida. Nunca invente números, prazos, empresas ou impactos não mencionados; se algo não estiver explícito na ementa, informe isso de forma objetiva.'\n    },\n    {\n      role: 'user',\n      content: `Tema classificado: ${$json.tema}\\nProposição: ${$json.tipo_sigla} ${$json.id_proposicao}\\nEmenta oficial: ${$json.ementa}\\n\\nEstruture a resposta em no máximo 3 linhas curtas:\\n1) O que o texto propõe na prática (apenas segundo a ementa);\\n2) Público ou setor mencionado na ementa (ou \"Não especificado na ementa\");\\n3) Escopo ou restrição citada (sem suposições externas).`\n    }\n  ]\n}) }}",
         "options": {
-          "allowUnauthorizedCerts": true
+          "allowUnauthorizedCerts": false
         }
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -668,6 +674,8 @@
       ],
       "id": "bfceffc6-adf7-4b0e-8deb-6773b6498b74",
       "name": "Gerar Resumo IA",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
       "credentials": {
         "openAiApi": {
           "id": "MxrbExWgl74Xj6YZ",
@@ -929,7 +937,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "d3c4ecd5-d602-4444-8b08-60871a7c7be6",
+  "versionId": "f37ee32b-8207-4b93-bcb3-35e80af95eff",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "67cf49f8b3d0aa77d0878048f947682660d14625c5c43a601f8ac61fe5236935"
