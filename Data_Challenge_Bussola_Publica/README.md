@@ -421,6 +421,13 @@ select tema, count(*) from ouro.fato_proposicoes group by tema order by 2 desc;
 - **Hospedar o n8n em um servidor na nuvem**, para não depender de um computador
   ligado no horário do agendamento
 
+## Apresentação
+
+Apresentação executiva em 6 slides: o problema, como o pipeline resolve, a camada de IA, o resultado e os próximos passos.
+
+- [PowerPoint](docs/apresentacao/apresentacao_bussola_publica.pptx), com roteiro de fala nas anotações de cada slide
+- [HTML](docs/apresentacao/apresentacao_bussola_publica.html): baixe o arquivo e abra no navegador (setas para navegar, `F` para tela cheia)
+
 ## Autoria (Dupla)
 - **Ariel Azevedo** (`@ArielAzevedo1997`) — Engenharia de Dados em Camadas (Bronze/Silver/Ouro), Docker + n8n, Classificação Híbrida (Embeddings + Regex) e E-mail Semanal
 - **Danilo Sabino** (`@ludnoe`) — Camada Generativa (`resumo_ia` anti-alucinação), Alertas no Telegram, Exposição Data API (RLS) e Explorador Web (`bussola-publica-dash`)
