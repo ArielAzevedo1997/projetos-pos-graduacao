@@ -383,6 +383,10 @@ Sem o `uv`: `pip install -r requirements.txt` e troque `uv run` por `python`.
 
 ![E-mail semanal](docs/imagens/03_email_semanal.png)
 
+**Alerta semanal com resumo por IA**, no e-mail (à esquerda) e no grupo do Telegram (à direita). Quando a ementa não traz uma informação, o resumo diz "Não especificado na ementa" em vez de inventar:
+
+![Alerta semanal no e-mail e no Telegram](docs/imagens/07_alertas_email_telegram.png)
+
 **Cobertura de 30 dias** de dados no banco:
 
 ![Cobertura de 30 dias](docs/imagens/04_banco_30_dias.png)
