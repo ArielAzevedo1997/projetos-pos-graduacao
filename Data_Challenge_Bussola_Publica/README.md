@@ -375,7 +375,7 @@ Sem o `uv`: `pip install -r requirements.txt` e troque `uv run` por `python`.
 
 ![Workflow do n8n](docs/imagens/01_workflow_n8n.png)
 
-**Execução agendada concluída com sucesso:**
+**Execução agendada concluída com sucesso** (11/12, antes da inclusão da camada de resumo e do Telegram):
 
 ![Execução bem-sucedida no n8n](docs/imagens/02_execucao_sucesso_n8n.png)
 
@@ -423,4 +423,4 @@ select tema, count(*) from ouro.fato_proposicoes group by tema order by 2 desc;
 
 ## Autoria (Dupla)
 - **Ariel Azevedo** (`@ArielAzevedo1997`) — Engenharia de Dados em Camadas (Bronze/Silver/Ouro), Docker + n8n, Classificação Híbrida (Embeddings + Regex) e E-mail Semanal
-- **Danilo** (`@ludnoe`) — Camada Generativa (`resumo_ia` anti-alucinação), Alertas no Telegram, Exposição Data API (RLS) e Explorador Web (`bussola-publica-dash`)
+- **Danilo Sabino** (`@ludnoe`) — Camada Generativa (`resumo_ia` anti-alucinação), Alertas no Telegram, Exposição Data API (RLS) e Explorador Web (`bussola-publica-dash`)
